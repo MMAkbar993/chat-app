@@ -335,11 +335,12 @@ export default function PrivacyPolicyPage() {
         <p>If you are located in the European Economic Area ("EEA"), the United Kingdom, or another jurisdiction with similar data protection laws, you may have certain rights regarding your personal data. Pulse is committed to respecting these rights and will respond to requests in accordance with applicable law.</p>
         <SubSection title="13.1 Right of Access">
           <p>You have the right to request confirmation of whether Pulse processes your personal data and, where applicable, to obtain a copy of the personal data we hold about you, together with information about how it is processed.</p>
+          <p>You can download a copy of the personal data held in your Pulse Account at any time, in Pulse under Settings, Download My Data.</p>
         </SubSection>
         <SubSection title="13.2 Right to Rectification">
           <p>You have the right to request that we correct or update inaccurate, incomplete, or outdated personal data held about you. Where possible, you may also update certain information directly through your Pulse Account.</p>
         </SubSection>
-        <SubSection title='12.3 Right to Erasure ("Right to be Forgotten")'>
+        <SubSection title='13.3 Right to Erasure ("Right to be Forgotten")'>
           <p>You may request that Pulse delete your personal data where the data is no longer necessary for the purposes for which it was collected, you withdraw consent where processing is based on consent, you successfully object to processing, the data has been processed unlawfully, or deletion is required under applicable law.</p>
           <p>This right is not absolute. Pulse may retain certain information where required to comply with legal obligations, resolve disputes, prevent fraud, protect the security of the Services, or exercise or defend legal claims.</p>
         </SubSection>
@@ -350,7 +351,7 @@ export default function PrivacyPolicyPage() {
           <p>Where Pulse processes your personal data based on legitimate interests, you have the right to object to such processing where your particular circumstances justify doing so. We will carefully consider your request and cease processing unless we have compelling legitimate grounds or another lawful basis to continue.</p>
         </SubSection>
         <SubSection title="13.6 Right to Data Portability">
-          <p>Where processing is based on your consent or the performance of a contract and is carried out by automated means, you may request a copy of your personal data in a structured, commonly used, and machine-readable format, or request that it be transferred to another data controller where technically feasible.</p>
+          <p>Where processing is based on your consent or the performance of a contract and is carried out by automated means, you may request a copy of your personal data in a structured, commonly used, and machine-readable format, or request that it be transferred to another data controller where technically feasible. The Download My Data option in Settings gives you this copy as a JSON file.</p>
         </SubSection>
         <SubSection title="13.7 Right to Withdraw Consent">
           <p>Where Pulse relies on your consent to process personal data, you may withdraw that consent at any time. Withdrawal of consent does not affect the lawfulness of processing carried out before the consent was withdrawn.</p>

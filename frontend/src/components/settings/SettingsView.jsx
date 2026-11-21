@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { deleteAccount, deactivateAccount } from '../../api/users'
+import { deleteAccount, deactivateAccount, downloadMyData } from '../../api/users'
 import { useAuth } from '../../context/AuthContext'
 import BlockedContactsModal from '../contacts/BlockedContactsModal'
 import ConfirmDialog from '../ui/ConfirmDialog'
@@ -68,6 +68,29 @@ function SettingsGroup({ darkMode, children }) {
 export default function SettingsView({ darkMode, onDarkMode, activeSection, onSelect, mobileHidden, onStartTour }) {
   const { logout, user: authUser } = useAuth()
   const [showBlocked, setShowBlocked] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+
+  // Download my data (UK and EU privacy law): the server builds the file, the browser saves it.
+  async function handleDownloadData() {
+    setExporting(true)
+    setExportError('')
+    try {
+      const res = await downloadMyData()
+      const name = /filename="([^"]+)"/.exec(res.headers['content-disposition'] || '')?.[1] || 'pulse-data.json'
+      const url = URL.createObjectURL(res.data)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (err) {
+      let msg = 'Could not prepare your data. Please try again.'
+      try { msg = JSON.parse(await err.response?.data?.text?.())?.error || msg } catch { /* keep the default */ }
+      setExportError(msg)
+    }
+    setExporting(false)
+  }
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
@@ -357,6 +380,14 @@ export default function SettingsView({ darkMode, onDarkMode, activeSection, onSe
           label="Blocked Users"
           description="Manage blocked contacts"
           onClick={() => setShowBlocked(true)}
+        />
+
+        <ListRow
+          darkMode={dm}
+          icon={icon('M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4', 'bg-sky-500')}
+          label={exporting ? 'Preparing your data…' : 'Download My Data'}
+          description={exportError || 'A copy of everything Pulse holds about you'}
+          onClick={exporting ? undefined : handleDownloadData}
         />
 
         <ListRow

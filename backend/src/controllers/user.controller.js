@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs'
 import { query } from '../config/database.js'
 import { findUserById, markTourSeen, markGiftProSeen } from '../db/queries/users.js'
 import { getEmailPreferences, setEmailPreference, EMAIL_KINDS } from '../services/emailPreferences.service.js'
+import { buildDataExport } from '../services/dataExport.service.js'
 import { getSocialConnections } from '../db/queries/auth_extras.js'
 import { sendPasswordChangedEmail, sendEmailChangedEmail } from '../config/email.js'
 import { isAllowedDisplayName } from '../utils/names.js'
@@ -19,6 +20,20 @@ function containsUrl(text) {
   return Boolean(text) && URL_PATTERN.test(text)
 }
 
+
+// Settings → Download my data: everything we hold about this member as a JSON file.
+export async function exportMyDataHandler(req, res, next) {
+  try {
+    const data = await buildDataExport(req.user.id)
+    if (!data) return res.status(404).json({ error: 'Account not found' })
+    const day = new Date().toISOString().slice(0, 10)
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename="pulse-data-${req.user.username || 'account'}-${day}.json"`)
+    res.send(JSON.stringify(data, null, 2))
+  } catch (err) {
+    next(err)
+  }
+}
 
 // Settings → Notifications: which optional emails this member gets.
 export async function getEmailPreferencesHandler(req, res, next) {

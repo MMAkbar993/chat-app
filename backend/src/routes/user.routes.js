@@ -1,10 +1,11 @@
 import { Router } from 'express'
+import rateLimit from 'express-rate-limit'
 import { authMiddleware } from '../middleware/auth.js'
 import multer from 'multer'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import {
-  getProfile, updateProfile, uploadAvatar, getUserById, getPublicProfile, getMySocialConnections, getBlockedUsers, deactivateAccount, changePassword, changeEmail, deleteMyAccount, clearAllChats, deleteAllChats, markTourSeenHandler, markGiftProSeenHandler, getEmailPreferencesHandler, updateEmailPreferencesHandler, getPrivacy, updatePrivacy, updateTimezone,
+  getProfile, updateProfile, uploadAvatar, getUserById, getPublicProfile, getMySocialConnections, getBlockedUsers, deactivateAccount, changePassword, changeEmail, deleteMyAccount, clearAllChats, deleteAllChats, markTourSeenHandler, markGiftProSeenHandler, getEmailPreferencesHandler, updateEmailPreferencesHandler, exportMyDataHandler, getPrivacy, updatePrivacy, updateTimezone,
 } from '../controllers/user.controller.js'
 import {
   initWebsiteVerification, confirmWebsiteVerification, removeWebsiteVerification, requestRepresentation, getRepresentationRequests, handleRepresentationRequest, getApprovedRepresentatives, revokeRepresentative, getWebsiteRepresentatives, transferWebsiteOwnership, getMyVerifiedWebsites, revokeRepresentation, getMyRepresentationStatus, cancelRepresentationRequest, sendRepEmailCode, confirmRepEmailCode, removeMyRepresentation,
@@ -72,6 +73,16 @@ userRouter.post('/me/feedback', submitFeedback)
 userRouter.patch('/me/tour-seen', markTourSeenHandler)
 userRouter.patch('/me/gift-pro-seen', markGiftProSeenHandler)
 userRouter.get('/me/email-preferences', getEmailPreferencesHandler)
+// Download my data: a few a day is plenty, and each one reads the whole account.
+const exportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => `export:${req.user.id}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'You have downloaded your data a few times already. Please try again in an hour.' },
+})
+userRouter.get('/me/export', exportLimiter, exportMyDataHandler)
 userRouter.patch('/me/email-preferences', updateEmailPreferencesHandler)
 userRouter.get('/:id', getUserById)
 userRouter.post('/:id/block', blockUserHandler)
