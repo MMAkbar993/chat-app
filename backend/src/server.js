@@ -27,6 +27,8 @@ import { ogRouter } from './routes/og.routes.js'
 import { linkPreviewRouter } from './routes/linkPreview.routes.js'
 import { giveawayRouter } from './routes/giveaway.routes.js'
 import { errorHandler } from './middleware/errorHandler.js'
+import { errorsRouter } from './routes/errors.routes.js'
+import { healthCheck } from './services/errorMonitor.service.js'
 import { apiLimiter } from './middleware/rateLimit.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -130,6 +132,9 @@ export function createApp() {
   app.use('/api/link-preview', linkPreviewRouter)
   app.use('/api/support', supportRouter)
   app.use('/api/giveaway', giveawayRouter)
+  // Error monitoring: browser error reports, and a health check for an outside uptime monitor.
+  app.use('/api/errors', errorsRouter)
+  app.get('/api/health', healthCheck)
 
   app.use(errorHandler)
 

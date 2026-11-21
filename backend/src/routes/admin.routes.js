@@ -46,6 +46,8 @@ import {
   adminGiveawayRunDraw, adminGiveawayVoidDraw,
 } from '../controllers/adminGiveaway.controller.js'
 
+import { adminListErrors, adminResolveError, adminResolveAllErrors } from '../controllers/adminErrors.controller.js'
+
 export const adminRouter = Router()
 
 // Public
@@ -91,6 +93,11 @@ adminRouter.patch('/system-emails/:key', updateSystemEmail)
 adminRouter.get('/groups', listGroups)
 adminRouter.get('/conversations', listConversations)
 adminRouter.get('/calls', listCalls)
+
+// Error monitoring
+adminRouter.get('/errors', adminListErrors)
+adminRouter.post('/errors/resolve-all', adminResolveAllErrors)
+adminRouter.post('/errors/:id/resolve', adminResolveError)
 
 // Christmas giveaway
 adminRouter.get('/giveaway/overview', adminGiveawayOverview)

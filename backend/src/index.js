@@ -10,6 +10,21 @@ import { warnIfTurnstileMissing } from './services/giveawayJoin.service.js'
 import { warnIfHostMissing } from './services/giveawayClaim.service.js'
 import { remindProEndingSoon } from './jobs/proEndingReminder.js'
 import { runAutomaticDraw } from './services/giveawayDraw.service.js'
+import { recordError } from './services/errorMonitor.service.js'
+
+// Faults outside a request (a background job, a socket handler). A rejected promise nobody caught
+// is recorded and the server keeps going; an uncaught exception leaves the process in an unknown
+// state, so it is recorded and the process exits for pm2 to restart it.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason)
+  recordError({ source: 'server', message: `Unhandled rejection: ${reason?.message || reason}`, stack: reason?.stack, path: 'background' })
+})
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception:', err)
+  const exit = () => process.exit(1)
+  setTimeout(exit, 3000).unref()
+  recordError({ source: 'server', message: `Crash: ${err.message}`, stack: err.stack, path: 'background' }).finally(exit)
+})
 
 const UNREAD_EMAIL_INTERVAL_MS = 15 * 60 * 1000
 const KYC_PURGE_INTERVAL_MS = 60 * 60 * 1000

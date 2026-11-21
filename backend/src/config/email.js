@@ -411,3 +411,28 @@ export async function sendSupportContactEmail({ name, email, message, page }) {
   }
   await transporter.sendMail({ from: MAIL_FROM, to: SUPPORT_EMAIL, replyTo: email, subject, html })
 }
+
+// Error monitoring (services/errorMonitor.service.js): a new error, or one that came back after
+// it was resolved. To ALERT_EMAILS (comma separated), else the support inbox.
+const ALERT_EMAILS = (process.env.ALERT_EMAILS || SUPPORT_EMAIL).split(',').map((e) => e.trim()).filter(Boolean)
+
+export async function sendErrorAlertEmail({ source, message, path, method, count, reopened }) {
+  const where = source === 'client' ? 'in a member\'s browser' : 'on the server'
+  const subject = `[${APP_NAME}] ${reopened ? 'Error is back' : 'New error'} ${where}: ${String(message).slice(0, 80)}`
+  const adminUrl = `${config.frontendUrl}/admin/errors`
+  const html = `
+      <div style="font-family:sans-serif;max-width:560px;margin:auto">
+        <h2 style="color:#b91c1c">${reopened ? 'An error you marked resolved is happening again' : 'A new error happened'} ${where}</h2>
+        <p style="font-family:monospace;background:#f3f4f6;padding:10px 12px;border-radius:8px;white-space:pre-wrap">${escapeHtml(message)}</p>
+        ${path ? `<p><strong>Where:</strong> ${escapeHtml(method ? `${method} ` : '')}${escapeHtml(path)}</p>` : ''}
+        <p><strong>Times so far:</strong> ${count}</p>
+        <p style="padding:8px 0"><a href="${adminUrl}" style="background:#7c3aed;color:#fff;text-decoration:none;font-weight:bold;padding:10px 20px;border-radius:10px;display:inline-block">See it in the admin panel</a></p>
+        <p style="color:#6b7280;font-size:12px">You get one email per error, at most once an hour.</p>
+      </div>
+    `
+  if (!transporter) {
+    console.log(`[DEV] Error alert (${source}): ${message}`)
+    return
+  }
+  await transporter.sendMail({ from: MAIL_FROM, to: ALERT_EMAILS.join(', '), subject, html })
+}

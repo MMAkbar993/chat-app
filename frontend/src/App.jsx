@@ -41,6 +41,7 @@ import AdminReportsPage from './admin/pages/AdminReportsPage'
 import AdminAdsPage from './admin/pages/AdminAdsPage'
 import AdminToolsPage from './admin/pages/AdminToolsPage'
 import AdminGiveawayPage from './admin/pages/AdminGiveawayPage'
+import AdminErrorsPage from './admin/pages/AdminErrorsPage'
 import AdminSettingsPage from './admin/pages/AdminSettingsPage'
 import AdminLayout from './admin/components/AdminLayout'
 import PrivateBetaBadge from './components/ui/PrivateBetaBadge'
@@ -178,6 +179,7 @@ export default function App() {
                 <Route path="ads" element={<AdminProtectedRoute><AdminAdsPage /></AdminProtectedRoute>} />
                 <Route path="tools" element={<AdminProtectedRoute><AdminToolsPage /></AdminProtectedRoute>} />
                 <Route path="giveaway" element={<AdminProtectedRoute><AdminGiveawayPage /></AdminProtectedRoute>} />
+                <Route path="errors" element={<AdminProtectedRoute><AdminErrorsPage /></AdminProtectedRoute>} />
                 <Route path="settings" element={<AdminProtectedRoute><AdminSettingsPage /></AdminProtectedRoute>} />
                 <Route path="*" element={<Navigate to="/admin/login" replace />} />
               </Routes>

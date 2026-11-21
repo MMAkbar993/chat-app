@@ -1,5 +1,13 @@
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
+import { installErrorReporter } from './utils/errorReporter'
 
-createRoot(document.getElementById('root')).render(<App />)
+installErrorReporter()
+
+createRoot(document.getElementById('root')).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+)

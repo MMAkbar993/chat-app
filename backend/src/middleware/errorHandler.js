@@ -1,4 +1,5 @@
 import { config } from '../config/env.js'
+import { recordError } from '../services/errorMonitor.service.js'
 
 // Last stop for any error a route passes to next(err) or throws. Errors a controller raises on
 // purpose carry a status (err.status = 4xx) and a message meant for the member, so those go back
@@ -12,7 +13,14 @@ export function errorHandler(err, req, res, next) {
     return res.status(413).json({ error: 'That file is too large to send in one go. Please update the app and try again.' })
   }
   const status = err.status || err.statusCode || 500
-  if (status >= 500) console.error(`[${req.method} ${req.originalUrl}]`, err)
+  if (status >= 500) {
+    console.error(`[${req.method} ${req.originalUrl}]`, err)
+    // Admin panel → Errors, and an email alert when it is new (services/errorMonitor.service.js).
+    recordError({
+      source: 'server', message: err.message, stack: err.stack, path: req.originalUrl, method: req.method,
+      userId: req.user?.id, userAgent: req.headers['user-agent'],
+    })
+  }
   if (res.headersSent) return next(err)
   const message = status >= 500 && config.nodeEnv === 'production'
     ? 'Something went wrong on our side. Please try again.'
