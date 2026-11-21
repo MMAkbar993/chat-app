@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { getEmailPreferences, updateEmailPreferences } from '../../api/users'
 
 function Toggle({ on, onClick }) {
   return (
@@ -23,6 +24,55 @@ function loadPrefs() {
   } catch {
     return {}
   }
+}
+
+// Optional emails, kept on the account (the server sends them). Security and sign in emails are
+// always sent and are not listed here.
+const EMAIL_ROWS = [
+  { key: 'unread', title: 'Unread Message Emails', desc: 'An email when a message has been waiting for you for a day.' },
+  { key: 'reminders', title: 'Reminder Emails', desc: 'Reminders about your account, like finishing your ID check or free Pro ending.' },
+]
+
+function EmailPreferences({ text, sub, darkMode }) {
+  const [prefs, setPrefs] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let gone = false
+    getEmailPreferences()
+      .then((p) => { if (!gone) setPrefs(p) })
+      .catch(() => { if (!gone) setError('Could not load your email settings.') })
+    return () => { gone = true }
+  }, [])
+
+  async function toggle(key) {
+    const next = { ...prefs, [key]: !prefs[key] }
+    setPrefs(next)
+    setError('')
+    try {
+      setPrefs(await updateEmailPreferences({ [key]: next[key] }))
+    } catch {
+      setPrefs(prefs)
+      setError('Could not save. Please try again.')
+    }
+  }
+
+  return (
+    <div className={`mt-2 pt-3 border-t ${darkMode ? 'border-gray-700' : 'border-gray-100'}`}>
+      <p className={`text-xs font-semibold uppercase tracking-wider ${sub}`}>Emails</p>
+      {EMAIL_ROWS.map((r) => (
+        <div key={r.key} className="flex items-start justify-between gap-3 py-3">
+          <div className="flex-1 min-w-0">
+            <p className={`text-sm font-medium ${text}`}>{r.title}</p>
+            <p className={`text-xs mt-0.5 ${sub}`}>{r.desc}</p>
+          </div>
+          {prefs ? <Toggle on={prefs[r.key]} onClick={() => toggle(r.key)} /> : <span className={`text-xs ${sub}`}>…</span>}
+        </div>
+      ))}
+      {error && <p className="text-xs text-red-500">{error}</p>}
+      <p className={`text-xs ${sub}`}>Security emails, like sign in codes and password changes, are always sent.</p>
+    </div>
+  )
 }
 
 export default function NotificationsSection({ darkMode }) {
@@ -79,6 +129,8 @@ export default function NotificationsSection({ darkMode }) {
         </div>
         <Toggle on={sound} onClick={toggleSound} />
       </div>
+
+      <EmailPreferences text={text} sub={sub} darkMode={darkMode} />
     </div>
   )
 }

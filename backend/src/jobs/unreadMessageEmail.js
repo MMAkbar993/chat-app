@@ -26,6 +26,7 @@ export async function checkUnreadMessages() {
     JOIN users su ON su.id = m.sender_id
     WHERE m.created_at < NOW() - INTERVAL '24 hours'
       AND (cp.unread_notified_at IS NULL OR cp.unread_notified_at < cp.last_read_at)
+      AND u.email_unread -- switched off in Settings or by the email's unsubscribe link
   `)
 
   for (const row of result.rows) {
@@ -33,7 +34,8 @@ export async function checkUnreadMessages() {
       await sendUnreadMessageEmail(
         row.email,
         row.display_name || row.full_name,
-        row.sender_display_name || row.sender_full_name
+        row.sender_display_name || row.sender_full_name,
+        row.user_id
       )
       await query(
         `UPDATE conversation_participants SET unread_notified_at = NOW() WHERE user_id = $1 AND conversation_id = $2`,

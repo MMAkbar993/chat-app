@@ -14,7 +14,7 @@ export async function remindProEndingSoon() {
      WHERE id IN (
        SELECT id FROM users
        WHERE pro_ends_at > NOW() AND pro_ends_at <= NOW() + $1::interval AND pro_ends_at < $2
-         AND pro_reminder_sent_at IS NULL AND blocked_at IS NULL
+         AND pro_reminder_sent_at IS NULL AND blocked_at IS NULL AND email_reminders
          AND NOT (subscription_plan IN ('monthly','yearly') AND subscription_status IN ('active','past_due'))
        LIMIT 200
      )
@@ -23,7 +23,7 @@ export async function remindProEndingSoon() {
   )
   for (const u of rows) {
     try {
-      await sendProEndingSoonEmail(u.email, u.display_name || u.full_name, u.pro_ends_at)
+      await sendProEndingSoonEmail(u.email, u.display_name || u.full_name, u.pro_ends_at, u.id)
     } catch (err) {
       // Let a later run try again.
       await query(`UPDATE users SET pro_reminder_sent_at = NULL WHERE id = $1`, [u.id]).catch(() => {})

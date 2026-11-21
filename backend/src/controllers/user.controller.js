@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { query } from '../config/database.js'
 import { findUserById, markTourSeen, markGiftProSeen } from '../db/queries/users.js'
+import { getEmailPreferences, setEmailPreference, EMAIL_KINDS } from '../services/emailPreferences.service.js'
 import { getSocialConnections } from '../db/queries/auth_extras.js'
 import { sendPasswordChangedEmail, sendEmailChangedEmail } from '../config/email.js'
 import { isAllowedDisplayName } from '../utils/names.js'
@@ -18,6 +19,29 @@ function containsUrl(text) {
   return Boolean(text) && URL_PATTERN.test(text)
 }
 
+
+// Settings → Notifications: which optional emails this member gets.
+export async function getEmailPreferencesHandler(req, res, next) {
+  try {
+    res.json(await getEmailPreferences(req.user.id))
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function updateEmailPreferencesHandler(req, res, next) {
+  try {
+    for (const kind of Object.keys(EMAIL_KINDS)) {
+      const v = req.body?.[kind]
+      if (v === undefined) continue
+      if (typeof v !== 'boolean') return res.status(400).json({ error: `${kind} must be true or false` })
+      await setEmailPreference(req.user.id, kind, v)
+    }
+    res.json(await getEmailPreferences(req.user.id))
+  } catch (err) {
+    next(err)
+  }
+}
 
 export async function markGiftProSeenHandler(req, res, next) {
   try {

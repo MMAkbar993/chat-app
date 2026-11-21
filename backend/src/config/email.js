@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer'
 import { query } from './database.js'
 import { config } from './env.js'
+import { unsubscribePageUrl, oneClickUrl, EMAIL_KIND_LABELS } from '../services/emailPreferences.service.js'
 
 const smtpConfigured =
   process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS
@@ -149,7 +150,7 @@ export async function sendGiveawayDrawWinnerEmail(email, { code, prizeName, clai
 
 // A week before free Pro time (e.g. won in the Christmas giveaway) runs out. Returns false when
 // the template is switched off in System Emails.
-export async function sendProEndingSoonEmail(email, name, endsAt) {
+export async function sendProEndingSoonEmail(email, name, endsAt, userId) {
   const setting = await getEmailSetting('pro_ending_soon')
   if (setting && !setting.enabled) return false
 
@@ -157,45 +158,69 @@ export async function sendProEndingSoonEmail(email, name, endsAt) {
   const upgradeUrl = `${config.frontendUrl}/chat`
   const vars = { appName: APP_NAME, name: escapeHtml(name || 'there'), endDate, upgradeUrl }
   const subject = setting ? render(setting.subject, vars) : `Your free ${APP_NAME} Pro ends on ${endDate}`
-  const html = setting ? render(setting.body_html, vars) : `
+  const opt = optionalEmail(userId, 'reminders')
+  const html = (setting ? render(setting.body_html, vars) : `
       <div style="font-family:sans-serif;max-width:480px;margin:auto">
         <h2 style="color:#7c3aed">Your Pro time is almost up</h2>
         <p>Hi ${escapeHtml(name || 'there')}, your free ${APP_NAME} Pro ends on <strong>${endDate}</strong>. After that your account moves to the free plan.</p>
         <p><a href="${upgradeUrl}" style="color:#7c3aed;font-weight:bold">Keep Pro</a></p>
       </div>
-    `
+    `) + opt.footer
 
   if (!transporter) {
-    console.log(`[DEV] Pro ending soon email for ${email} (ends ${endDate})`)
+    console.log(`[DEV] Pro ending soon email for ${email} (ends ${endDate})${opt.headers ? ' (with unsubscribe)' : ''}`)
     return true
   }
-  await transporter.sendMail({ from: MAIL_FROM, to: email, subject, html })
+  await transporter.sendMail({ from: MAIL_FROM, to: email, subject, html, headers: opt.headers })
   return true
+}
+
+// For emails a member can switch off: a footer with an unsubscribe link and a link to their
+// settings, and the List-Unsubscribe headers mail apps use for their own one-click Unsubscribe
+// button (also something Gmail and Yahoo check before trusting a sender). Without a userId
+// (should not happen) the email goes out without them.
+function optionalEmail(userId, kind) {
+  if (!userId) return { footer: '', headers: undefined }
+  const page = unsubscribePageUrl(userId, kind)
+  const footer = `
+      <div style="font-family:sans-serif;max-width:480px;margin:24px auto 0;padding-top:12px;border-top:1px solid #e5e7eb;color:#9ca3af;font-size:12px;line-height:1.5">
+        You get these ${EMAIL_KIND_LABELS[kind]} because you have a ${APP_NAME} account.
+        <a href="${page}" style="color:#6b7280">Unsubscribe</a> ·
+        <a href="${config.frontendUrl}/chat" style="color:#6b7280">Email settings</a>
+      </div>`
+  return {
+    footer,
+    headers: {
+      'List-Unsubscribe': `<${oneClickUrl(userId, kind)}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  }
 }
 
 // Nudges a member who signed up but has not finished the identity check (admin panel button).
 // Returns false when the template is switched off in System Emails, so the admin is told nothing
 // was sent instead of being told it worked.
-export async function sendKycReminderEmail(email, name) {
+export async function sendKycReminderEmail(email, name, userId) {
   const setting = await getEmailSetting('kyc_reminder')
   if (setting && !setting.enabled) return false
 
   const verifyUrl = `${config.frontendUrl}/verify`
   const vars = { appName: APP_NAME, name: escapeHtml(name || 'there'), verifyUrl }
   const subject = setting ? render(setting.subject, vars) : `Finish verifying your identity on ${APP_NAME}`
-  const html = setting ? render(setting.body_html, vars) : `
+  const opt = optionalEmail(userId, 'reminders')
+  const html = (setting ? render(setting.body_html, vars) : `
       <div style="font-family:sans-serif;max-width:480px;margin:auto">
         <h2 style="color:#7c3aed">You're one step away</h2>
         <p>Hi ${escapeHtml(name || 'there')}, your account is ready, but you still need to verify your identity before you can start chatting.</p>
         <p><a href="${verifyUrl}" style="color:#7c3aed;font-weight:bold">Verify my identity</a></p>
       </div>
-    `
+    `) + opt.footer
 
   if (!transporter) {
-    console.log(`[DEV] KYC reminder for ${email}`)
+    console.log(`[DEV] KYC reminder for ${email}${opt.headers ? ' (with unsubscribe)' : ''}`)
     return true
   }
-  await transporter.sendMail({ from: MAIL_FROM, to: email, subject, html })
+  await transporter.sendMail({ from: MAIL_FROM, to: email, subject, html, headers: opt.headers })
   return true
 }
 
@@ -220,25 +245,26 @@ export async function sendWelcomeEmail(email, name) {
   await transporter.sendMail({ from: MAIL_FROM, to: email, subject, html })
 }
 
-export async function sendUnreadMessageEmail(email, name, senderName) {
+export async function sendUnreadMessageEmail(email, name, senderName, userId) {
   const setting = await getEmailSetting('unread_message')
   if (setting && !setting.enabled) return
 
   const vars = { appName: APP_NAME, name: escapeHtml(name || 'there'), senderName: escapeHtml(senderName || 'Someone') }
   const subject = setting ? render(setting.subject, vars) : `You have an unread message on ${APP_NAME}`
-  const html = setting ? render(setting.body_html, vars) : `
+  const opt = optionalEmail(userId, 'unread')
+  const html = (setting ? render(setting.body_html, vars) : `
       <div style="font-family:sans-serif;max-width:480px;margin:auto">
         <h2 style="color:#7c3aed">You have an unread message</h2>
         <p>Hi ${escapeHtml(name || 'there')}, ${escapeHtml(senderName || 'Someone')} sent you a message on ${APP_NAME} over a day ago and it's still unread.</p>
         <p style="color:#6b7280;font-size:0.85rem">Log in to ${APP_NAME} to read and reply.</p>
       </div>
-    `
+    `) + opt.footer
 
   if (!transporter) {
-    console.log(`[DEV] Unread message email for ${email} (from ${senderName})`)
+    console.log(`[DEV] Unread message email for ${email} (from ${senderName})${opt.headers ? ' (with unsubscribe)' : ''}`)
     return
   }
-  await transporter.sendMail({ from: MAIL_FROM, to: email, subject, html })
+  await transporter.sendMail({ from: MAIL_FROM, to: email, subject, html, headers: opt.headers })
 }
 
 export async function sendTwoFactorEnabledEmail(email) {

@@ -299,6 +299,7 @@ async function claimReminder(id) {
     `UPDATE users SET kyc_reminded_at = NOW(), kyc_reminder_count = kyc_reminder_count + 1
       WHERE id = $1 AND is_admin = false AND kyc_status = ANY($2::text[]) AND blocked_at IS NULL
         AND (kyc_reminded_at IS NULL OR kyc_reminded_at < NOW() - $3::interval)
+        AND email_reminders
       RETURNING id, email, display_name, full_name`,
     [id, REMINDABLE, REMINDER_COOLDOWN]
   )
@@ -317,14 +318,15 @@ export async function sendKycReminder(req, res, next) {
     const { id } = req.params
     const member = await claimReminder(id)
     if (!member) {
-      const { rows } = await query(`SELECT kyc_status, kyc_reminded_at FROM users WHERE id = $1 AND is_admin = false`, [id])
+      const { rows } = await query(`SELECT kyc_status, kyc_reminded_at, email_reminders FROM users WHERE id = $1 AND is_admin = false`, [id])
       if (!rows[0]) return res.status(404).json({ error: 'User not found' })
       if (!REMINDABLE.includes(rows[0].kyc_status)) return res.status(400).json({ error: 'This member does not need to verify.' })
+      if (!rows[0].email_reminders) return res.status(409).json({ error: 'This member has unsubscribed from reminder emails.' })
       return res.status(429).json({ error: 'Already reminded in the last 24 hours.' })
     }
     let sent
     try {
-      sent = await sendKycReminderEmail(member.email, member.display_name || member.full_name)
+      sent = await sendKycReminderEmail(member.email, member.display_name || member.full_name, member.id)
     } catch (err) {
       await unclaimReminder(id)
       throw err
@@ -347,7 +349,7 @@ export async function sendKycReminderToAllPending(req, res, next) {
   try {
     const { rows } = await query(
       `SELECT id FROM users
-        WHERE is_admin = false AND kyc_status = 'pending' AND blocked_at IS NULL
+        WHERE is_admin = false AND kyc_status = 'pending' AND blocked_at IS NULL AND email_reminders
           AND (kyc_reminded_at IS NULL OR kyc_reminded_at < NOW() - $1::interval)
         ORDER BY created_at
         LIMIT $2`,
@@ -359,7 +361,7 @@ export async function sendKycReminderToAllPending(req, res, next) {
       const member = await claimReminder(id)
       if (!member) continue
       try {
-        const ok = await sendKycReminderEmail(member.email, member.display_name || member.full_name)
+        const ok = await sendKycReminderEmail(member.email, member.display_name || member.full_name, member.id)
         if (!ok) {
           await unclaimReminder(id)
           return res.status(409).json({ error: 'The KYC reminder email is switched off in Tools, System Emails.', sent })

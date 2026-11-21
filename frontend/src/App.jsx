@@ -14,6 +14,7 @@ import OtpPage from './pages/OtpPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import TwoFactorChallengePage from './pages/TwoFactorChallengePage'
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage'
+import UnsubscribePage from './pages/UnsubscribePage'
 import TermsPage from './pages/TermsPage'
 import CookiePolicyPage from './pages/CookiePolicyPage'
 import KycPolicyPage from './pages/KycPolicyPage'
@@ -140,6 +141,7 @@ export default function App() {
           <Route path="/claim" element={<Suspense fallback={<Spinner />}><ClaimPrizePage /></Suspense>} />
           <Route path="/christmas/terms" element={<Suspense fallback={<Spinner />}><GiveawayTermsPage /></Suspense>} />
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/cookies" element={<CookiePolicyPage />} />
           <Route path="/kyc-policy" element={<KycPolicyPage />} />
