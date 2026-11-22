@@ -4,14 +4,14 @@ import './giveaway.css'
 import { XmasShell } from './XmasDecor'
 
 // Terms for the Christmas giveaway. Keep in step with the backend rules and giveawayContent.js.
-// TODO before launch: Eddie to confirm the organiser's legal name and address, and how vouchers
-// and advertising prizes are delivered.
+// Organiser confirmed by Eddie on 2026-11-21. Still open: how vouchers and advertising prizes are
+// delivered (section 5 describes them generally).
 
 const SECTIONS = [
   {
     h: '1. The organisers',
     p: [
-      'The 25 Days of Christmas giveaway (the "Giveaway") is run by Affiliate Roulette together with Pulse (the "Organisers").',
+      'The 25 Days of Christmas giveaway (the "Giveaway") is run by Affiliate Roulette together with Pulse (the "Organisers"). The promoter is Michael Paul Holdings SRL, Boulevard Pipera 1, Voluntari, Romania.',
     ],
   },
   {
