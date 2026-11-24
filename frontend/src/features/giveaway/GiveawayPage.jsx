@@ -428,7 +428,9 @@ export default function GiveawayPage() {
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">{mega.map((p) => <PrizeRow key={p.key} p={p} />)}</ul>
               <h3 className="xmas-eyebrow mt-8 text-sm font-bold uppercase tracking-[0.2em] text-amber-300">Prizes</h3>
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">{standard.map((p) => <PrizeRow key={p.key} p={p} />)}</ul>
-              <p className="mt-3 text-center text-xs text-white/60">No prize: {state.noPrizeChance.toFixed(2)}%. Vouchers are for Affiliate Roulette.</p>
+              <p className="mt-3 text-center text-xs text-white/60">No prize: {state.noPrizeChance.toFixed(2)}%.</p>
+              {/* Voucher rules as worded by Affiliate Roulette; the same text is in the terms (section 5). */}
+              <p className="mx-auto mt-2 max-w-2xl text-center text-xs leading-relaxed text-white/60">All vouchers are valid for redemption exclusively on Affiliate Roulette. Vouchers are non-transferable, cannot be sold, exchanged, gifted, or redeemed for cash or cryptocurrency. Vouchers may only be used by the original recipient and cannot be combined with other promotions or discounts.</p>
             </section>
           )}
 
