@@ -111,6 +111,9 @@ export async function updateGroup(req, res, next) {
 
 export async function uploadGroupAvatar(req, res, next) {
   try {
+    if (!(await isAdminOfGroup(req.params.id, req.user.id))) {
+      return res.status(403).json({ error: 'Only group admins can change the group photo' })
+    }
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' })
     const avatarUrl = `/uploads/${req.file.filename}`
     const updated = await updateConversation(req.params.id, { avatarUrl })
@@ -123,6 +126,10 @@ export async function uploadGroupAvatar(req, res, next) {
 export async function addMember(req, res, next) {
   try {
     const { userId } = req.body
+    if (!(await isAdminOfGroup(req.params.id, req.user.id))) {
+      return res.status(403).json({ error: 'Only group admins can add members' })
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(String(userId || ''))) return res.status(400).json({ error: 'Choose someone to add' })
     if (!(await canAddToGroup(userId, req.user.id))) {
       return res.status(403).json({
         error: 'This person only accepts group invites from their own contacts.',
@@ -148,6 +155,9 @@ export async function removeMember(req, res, next) {
   try {
     const conversationId = req.params.id
     const userId = req.params.userId
+    if (!(await isAdminOfGroup(conversationId, req.user.id))) {
+      return res.status(403).json({ error: 'Only group admins can remove members' })
+    }
     await removeParticipant(conversationId, userId)
     const participants = await getParticipants(conversationId)
     const io = getIo()
@@ -198,6 +208,20 @@ export async function leaveGroup(req, res, next) {
 // join — so it must not be guessable or derivable from the group id.
 function newInviteCode() {
   return crypto.randomBytes(16).toString('base64url')
+}
+
+// For actions only a group's admins may take (add or remove members, change the photo): true only
+// when the conversation is a group and this person is one of its admins. Checked on the server
+// because the app hiding a button is not a security boundary: without it anyone signed in could
+// add themselves to any chat whose id they knew, and read it.
+async function isAdminOfGroup(conversationId, userId) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(conversationId || ''))) return false
+  const { rows } = await query(
+    `SELECT 1 FROM conversations c JOIN conversation_participants cp ON cp.conversation_id = c.id
+     WHERE c.id = $1 AND c.type = 'group' AND cp.user_id = $2 AND cp.role = 'admin'`,
+    [conversationId, userId]
+  )
+  return rows.length > 0
 }
 
 async function requireGroupAdmin(conversationId, userId) {

@@ -41,6 +41,44 @@ export async function updateCallStatus(callId, status, endedAt = null, durationS
   return result.rows[0] || null
 }
 
+// Marks a call answered (once) and starts its clock.
+export async function markCallAnswered(callId) {
+  const result = await query(
+    `UPDATE calls SET status = 'answered', answered_at = COALESCE(answered_at, NOW())
+     WHERE id = $1 AND ended_at IS NULL RETURNING *`,
+    [callId]
+  )
+  return result.rows[0] || null
+}
+
+// Ends a call with the length measured by the server: from answered to now, or 0 if it was never
+// answered. Ending an already ended call changes nothing.
+export async function finishCall(callId, status) {
+  const result = await query(
+    `UPDATE calls
+     SET status = $2,
+         ended_at = NOW(),
+         duration_seconds = CASE WHEN answered_at IS NULL THEN 0
+                                 ELSE GREATEST(0, EXTRACT(EPOCH FROM (NOW() - answered_at)))::int END
+     WHERE id = $1 AND ended_at IS NULL
+     RETURNING *`,
+    [callId, status]
+  )
+  return result.rows[0] || null
+}
+
+// Who may act on a call: the two people in a direct call, or the members of a group call's chat.
+export async function isInCall(call, userId) {
+  if (!call) return false
+  if (call.caller_id === userId || call.callee_id === userId) return true
+  if (call.callee_id || !call.conversation_id) return false
+  const { rows } = await query(
+    `SELECT 1 FROM conversation_participants WHERE conversation_id = $1 AND user_id = $2`,
+    [call.conversation_id, userId]
+  )
+  return rows.length > 0
+}
+
 export async function getMonthlyCallSecondsUsed(userId) {
   const result = await query(
     `SELECT COALESCE(SUM(duration_seconds), 0) AS seconds

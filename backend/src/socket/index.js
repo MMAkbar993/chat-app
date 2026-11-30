@@ -4,8 +4,9 @@ import { config } from '../config/env.js'
 import { query } from '../config/database.js'
 import { createMessage, markMessagesDelivered, markMessagesRead, getMessageById } from '../db/queries/messages.js'
 import { getParticipants, isParticipant, unhideParticipants, isAdminsOnlyMessaging } from '../db/queries/conversations.js'
-import { createCall, updateCallStatus, getMonthlyCallSecondsUsed, getCallById } from '../db/queries/calls.js'
+import { createCall, updateCallStatus, getMonthlyCallSecondsUsed, getCallById, markCallAnswered, finishCall, isInCall } from '../db/queries/calls.js'
 import { findUserById } from '../db/queries/users.js'
+import { isAccessTokenPayload } from '../middleware/auth.js'
 import { toggleReaction, getReactionsForMessage } from '../db/queries/reactions.js'
 import { isProUser, FREE_CALL_SECONDS_PER_MONTH } from '../utils/plan.js'
 
@@ -49,6 +50,8 @@ export function initSocket(httpServer) {
     if (!token) return next(new Error('No token'))
     try {
       const payload = jwt.verify(token, config.jwtSecret)
+      // Same rule as the API: only a real sign-in token, never a two factor step or reset token.
+      if (!isAccessTokenPayload(payload)) return next(new Error('Invalid token'))
       socket.userId = payload.id
       next()
     } catch {
@@ -63,6 +66,8 @@ export function initSocket(httpServer) {
     socket.join(`user:${userId}`)
 
     socket.on('join-conversation', async (conversationId) => {
+      // Only members may join a chat's room (typing indicators) or mark its messages delivered.
+      if (!(await isParticipant(conversationId, userId).catch(() => false))) return
       socket.join(`conv:${conversationId}`)
       try {
         const updated = await markMessagesDelivered(conversationId, userId)
@@ -83,6 +88,7 @@ export function initSocket(httpServer) {
 
     socket.on('mark-read', async ({ conversationId }) => {
       try {
+        if (!(await isParticipant(conversationId, userId))) return
         const updated = await markMessagesRead(conversationId, userId)
         if (updated.length > 0) {
           const bySender = groupBySender(updated)
@@ -170,11 +176,14 @@ export function initSocket(httpServer) {
       }
     })
 
-    socket.on('typing', ({ conversationId }) => {
+    // Typing goes out only from a socket that joined the chat's room, which needs membership.
+    socket.on('typing', ({ conversationId } = {}) => {
+      if (!socket.rooms.has(`conv:${conversationId}`)) return
       socket.to(`conv:${conversationId}`).emit('user-typing', { conversationId, userId })
     })
 
-    socket.on('stop-typing', ({ conversationId }) => {
+    socket.on('stop-typing', ({ conversationId } = {}) => {
+      if (!socket.rooms.has(`conv:${conversationId}`)) return
       socket.to(`conv:${conversationId}`).emit('user-stop-typing', { conversationId, userId })
     })
 
@@ -197,7 +206,8 @@ export function initSocket(httpServer) {
 
     // --- WebRTC Call Signaling ---
 
-    socket.on('call-initiate', async ({ targetUserId, callType, conversationId }) => {
+    socket.on('call-initiate', async ({ targetUserId, callType, conversationId: requestedConversationId }) => {
+      let conversationId = requestedConversationId
       try {
         const caller = await findUserById(userId)
         if (!isProUser(caller)) {
@@ -209,6 +219,8 @@ export function initSocket(httpServer) {
         }
 
         if (!targetUserId && conversationId) {
+          // Group call: only a member of the group may start one (and ring everyone in it).
+          if (!(await isParticipant(conversationId, userId))) return
           // Group call: ring all available participants
           const [participants, convResult] = await Promise.all([
             getParticipants(conversationId),
@@ -241,6 +253,12 @@ export function initSocket(httpServer) {
           return
         }
 
+        // Direct call: a conversation is only recorded on the call if both people are in it, so a
+        // call cannot be used to post its "call ended" message into somebody else's chat.
+        if (typeof targetUserId !== 'string' || targetUserId === userId) return
+        if (conversationId && !((await isParticipant(conversationId, userId)) && (await isParticipant(conversationId, targetUserId)))) {
+          conversationId = null
+        }
         // Direct call — check if target is busy
         if (activeCalls.has(targetUserId)) {
           const call = await createCall({ callerId: userId, calleeId: targetUserId, conversationId, callType })
@@ -266,12 +284,16 @@ export function initSocket(httpServer) {
       }
     })
 
-    socket.on('call-accept', async ({ callId, callerId }) => {
+    socket.on('call-accept', async ({ callId }) => {
       try {
-        await updateCallStatus(callId, 'answered')
+        // Only someone who was called can answer, and the caller is the one on record, not
+        // whoever the browser names. The server starts the call's clock here.
+        const call = await getCallById(callId)
+        if (!call || call.caller_id === userId || !(await isInCall(call, userId))) return
+        await markCallAnswered(callId)
         activeCalls.set(userId, callId)
         pendingGroupCalls.delete(callId) // call is now live; remaining declines don't affect caller
-        io.to(`user:${callerId}`).emit('call-accepted', { callId })
+        io.to(`user:${call.caller_id}`).emit('call-accepted', { callId })
         // Every device this user is signed in on received the incoming-call ring. Only the one
         // that answered knows about it, so the others sit there ringing and — after their
         // 30s no-answer timer — emit call-reject, which used to tear down the live call and
@@ -326,19 +348,37 @@ export function initSocket(httpServer) {
       }
     })
 
-    socket.on('call-end', async ({ callId, targetUserId, conversationId, durationSeconds }) => {
+    socket.on('call-end', async ({ callId, conversationId }) => {
       try {
+        // Only someone in the call can end it. Its length is measured by the server (answered to
+        // now), never taken from the browser, and the "call ended" message only goes into the
+        // call's own chat.
+        const existing = await getCallById(callId)
+        if (!existing || !(await isInCall(existing, userId))) return
         // If a group call was ended before anyone accepted, dismiss ringers and mark missed
         const groupPending = pendingGroupCalls.get(callId)
         if (groupPending) {
           pendingGroupCalls.delete(callId)
           groupPending.pending.forEach((uid) => io.to(`user:${uid}`).emit('call-ended', { callId }))
         }
-        const callStatus = groupPending ? 'declined' : 'answered'
-        const call = await updateCallStatus(callId, callStatus, new Date(), durationSeconds)
+        const callStatus = groupPending ? 'declined' : existing.answered_at ? 'answered' : existing.status
+        const call = await finishCall(callId, callStatus)
+        const durationSeconds = call ? call.duration_seconds : 0
+        const otherParty = existing.caller_id === userId ? existing.callee_id : existing.caller_id
         activeCalls.delete(userId)
-        if (targetUserId) activeCalls.delete(targetUserId)
-        const convId = call?.conversation_id || conversationId
+        if (otherParty) activeCalls.delete(otherParty)
+        // A direct call made outside a chat may have no conversation on record: then the browser's
+        // conversation is used only if both people in the call are in it.
+        let convId = existing.conversation_id
+        if (!convId && conversationId && existing.callee_id &&
+            (await isParticipant(conversationId, existing.caller_id)) && (await isParticipant(conversationId, existing.callee_id))) {
+          convId = conversationId
+        }
+        // Already ended by the other side: nothing more to record.
+        if (!call) {
+          if (otherParty) io.to(`user:${otherParty}`).emit('call-ended', { callId })
+          return
+        }
         if (convId) {
           const participants = await getParticipants(convId)
           participants.forEach((p) => {
@@ -346,12 +386,12 @@ export function initSocket(httpServer) {
             if (p.id !== userId) io.to(`user:${p.id}`).emit('call-ended', { callId })
           })
           const msgStatus = groupPending ? 'missed' : 'ended'
-          const content = JSON.stringify({ call_type: call?.call_type, status: msgStatus, duration: durationSeconds || 0 })
+          const content = JSON.stringify({ call_type: call.call_type, status: msgStatus, duration: durationSeconds || 0 })
           const msg = await createMessage({ conversationId: convId, senderId: call?.caller_id || userId, content, messageType: 'call', status: 'delivered' })
           const fullMsg = { ...msg, sender_id: call?.caller_id || userId }
           participants.forEach((p) => io.to(`user:${p.id}`).emit('new-message', fullMsg))
-        } else if (targetUserId) {
-          io.to(`user:${targetUserId}`).emit('call-ended', { callId })
+        } else if (otherParty) {
+          io.to(`user:${otherParty}`).emit('call-ended', { callId })
         }
       } catch (err) {
         console.error('call-end error:', err)

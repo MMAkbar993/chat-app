@@ -2,6 +2,14 @@ import jwt from 'jsonwebtoken'
 import { config } from '../config/env.js'
 import { findUserById } from '../db/queries/users.js'
 
+// Only a real sign-in (access) token may act as the member. Every other token the server signs
+// with the same secret carries a purpose (the two factor step, a password reset, an OAuth state,
+// the Christmas giveaway) and must only ever work for that one step: accepting those here let the
+// two factor "half step" token act as a full login, skipping the code.
+export function isAccessTokenPayload(payload) {
+  return Boolean(payload && typeof payload.id === 'string' && !payload.purpose && !payload.gid && !payload.sub)
+}
+
 export async function authMiddleware(req, res, next) {
   const authHeader = req.headers['authorization']
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -10,6 +18,7 @@ export async function authMiddleware(req, res, next) {
   const token = authHeader.slice(7)
   try {
     const payload = jwt.verify(token, config.jwtSecret)
+    if (!isAccessTokenPayload(payload)) return res.status(401).json({ error: 'Invalid or expired token' })
     const user = await findUserById(payload.id)
     if (!user) return res.status(401).json({ error: 'User not found' })
     req.user = user
@@ -29,7 +38,7 @@ export async function optionalAuthMiddleware(req, res, next) {
   const token = authHeader.slice(7)
   try {
     const payload = jwt.verify(token, config.jwtSecret)
-    const user = await findUserById(payload.id)
+    const user = isAccessTokenPayload(payload) ? await findUserById(payload.id) : null
     if (user) req.user = user
   } catch {
     // Expired/invalid token on an optional-auth route — proceed as signed out rather than
