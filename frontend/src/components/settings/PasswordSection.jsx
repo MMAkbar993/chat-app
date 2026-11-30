@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { setAccessToken } from '../../api/client'
 import { changePassword } from '../../api/users'
 
 function EyeIcon({ open }) {
@@ -40,7 +41,9 @@ export default function PasswordSection({ darkMode }) {
     }
     setSaving(true)
     try {
-      await changePassword({ old_password: form.old_password, new_password: form.new_password })
+      // The server signs out other devices and hands this one a fresh session.
+      const res = await changePassword({ old_password: form.old_password, new_password: form.new_password })
+      if (res?.accessToken) setAccessToken(res.accessToken)
       setSuccess('Password updated successfully.')
       setForm({ old_password: '', new_password: '', confirm_password: '' })
     } catch (err) {

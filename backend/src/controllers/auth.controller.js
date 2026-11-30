@@ -5,6 +5,7 @@ import speakeasy from 'speakeasy'
 import qrcode from 'qrcode'
 import { validate } from '../middleware/validate.js'
 import { config } from '../config/env.js'
+import { query } from '../config/database.js'
 import { sendPasswordResetOtp, sendTwoFactorEnabledEmail, sendAdminNewSignupEmail } from '../config/email.js'
 import {
   registerUser,
@@ -25,7 +26,7 @@ import {
   getTwoFactorFields,
 } from '../db/queries/auth_extras.js'
 
-const REFRESH_COOKIE_OPTIONS = (nodeEnv) => ({
+export const REFRESH_COOKIE_OPTIONS = (nodeEnv) => ({
   httpOnly: true,
   secure: nodeEnv === 'production',
   sameSite: nodeEnv === 'production' ? 'strict' : 'lax',
@@ -90,7 +91,7 @@ export async function login(req, res, next) {
       return res.json({ requires2FA: true, tempToken })
     }
 
-    const { accessToken, refreshToken } = signTokens(user.id, user.email)
+    const { accessToken, refreshToken } = signTokens(user.id, user.email, user.session_version || 0)
     res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS(process.env.NODE_ENV))
     await incrementLoginCount(user.id)
     res.json({ user, accessToken })
@@ -168,7 +169,9 @@ export async function verifyOtp(req, res, next) {
     if (!valid) return res.status(400).json({ error: 'Invalid code' })
 
     // Issue a short-lived reset token
-    const resetToken = jwt.sign({ id: user.id, purpose: 'reset' }, config.jwtSecret, { expiresIn: '15m' })
+    // sv ties the reset to the current session version: once the password is reset the version
+    // rises, so the same reset token cannot be used a second time.
+    const resetToken = jwt.sign({ id: user.id, purpose: 'reset', sv: user.session_version || 0 }, config.jwtSecret, { expiresIn: '15m' })
     await markOtpUsed(record.id)
 
     res.json({ resetToken })
@@ -196,9 +199,15 @@ export async function resetPassword(req, res, next) {
       return res.status(400).json({ error: 'Reset link expired or invalid' })
     }
     if (payload.purpose !== 'reset') return res.status(400).json({ error: 'Invalid token' })
+    const { rows: [current] } = await query('SELECT session_version FROM users WHERE id = $1', [payload.id])
+    if (!current || (payload.sv || 0) !== current.session_version) {
+      return res.status(400).json({ error: 'This reset link has already been used. Please ask for a new code.' })
+    }
 
     const passwordHash = await bcrypt.hash(password, 12)
     await updatePasswordHash(payload.id, passwordHash)
+    // Sign out every device: whoever had the old password may have a session open.
+    await query('UPDATE users SET session_version = session_version + 1 WHERE id = $1', [payload.id])
 
     res.json({ message: 'Password updated successfully' })
   } catch (err) {
@@ -323,7 +332,8 @@ export async function twoFactorVerify(req, res, next) {
     if (!valid) return res.status(400).json({ error: 'Invalid authenticator code' })
 
     const user = await findUserById(payload.id)
-    const { accessToken, refreshToken } = signTokens(user.id, user.email)
+    if (!user || user.blocked_at) return res.status(403).json({ error: 'This account has been suspended. Please contact support.' })
+    const { accessToken, refreshToken } = signTokens(user.id, user.email, user.session_version || 0)
     res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS(process.env.NODE_ENV))
     await incrementLoginCount(user.id)
     res.json({ user, accessToken })

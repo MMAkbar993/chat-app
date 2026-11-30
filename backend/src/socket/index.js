@@ -6,7 +6,7 @@ import { createMessage, markMessagesDelivered, markMessagesRead, getMessageById 
 import { getParticipants, isParticipant, unhideParticipants, isAdminsOnlyMessaging } from '../db/queries/conversations.js'
 import { createCall, updateCallStatus, getMonthlyCallSecondsUsed, getCallById, markCallAnswered, finishCall, isInCall } from '../db/queries/calls.js'
 import { findUserById } from '../db/queries/users.js'
-import { isAccessTokenPayload } from '../middleware/auth.js'
+import { isAccessTokenPayload, sessionStillValid } from '../middleware/auth.js'
 import { toggleReaction, getReactionsForMessage } from '../db/queries/reactions.js'
 import { isProUser, FREE_CALL_SECONDS_PER_MONTH } from '../utils/plan.js'
 
@@ -45,13 +45,16 @@ export function initSocket(httpServer) {
     },
   })
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token
     if (!token) return next(new Error('No token'))
     try {
       const payload = jwt.verify(token, config.jwtSecret)
-      // Same rule as the API: only a real sign-in token, never a two factor step or reset token.
+      // Same rules as the API: only a real sign-in token, never a two factor step or reset token,
+      // and not for a blocked account or a session older than the last password change.
       if (!isAccessTokenPayload(payload)) return next(new Error('Invalid token'))
+      const user = await findUserById(payload.id)
+      if (!sessionStillValid(payload, user)) return next(new Error('Invalid token'))
       socket.userId = payload.id
       next()
     } catch {

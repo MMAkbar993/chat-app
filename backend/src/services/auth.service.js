@@ -65,6 +65,12 @@ export async function loginUser({ email, password }) {
     err.status = 401
     throw err
   }
+  // Blocked by an admin: checked only after the password, so it does not reveal which emails exist.
+  if (user.blocked_at) {
+    const err = new Error('This account has been suspended. Please contact support.')
+    err.status = 403
+    throw err
+  }
 
   return {
     id: user.id,
@@ -78,12 +84,14 @@ export async function loginUser({ email, password }) {
     kyc_status: user.kyc_status,
     is_active: user.is_active,
     has_seen_tour: user.has_seen_tour,
+    session_version: user.session_version,
   }
 }
 
-export function signTokens(userId, email) {
-  const accessToken = jwt.sign({ id: userId, email }, config.jwtSecret, { expiresIn: '15m' })
-  const refreshToken = jwt.sign({ id: userId, email }, config.jwtRefreshSecret, { expiresIn: '7d' })
+// sv: the account's session version (users.session_version). Raising it signs every session out.
+export function signTokens(userId, email, sv = 0) {
+  const accessToken = jwt.sign({ id: userId, email, sv }, config.jwtSecret, { expiresIn: '15m' })
+  const refreshToken = jwt.sign({ id: userId, email, sv }, config.jwtRefreshSecret, { expiresIn: '7d' })
   return { accessToken, refreshToken }
 }
 
@@ -104,7 +112,15 @@ export async function refreshAccessToken(refreshToken) {
     throw err
   }
 
-  const accessToken = jwt.sign({ id: user.id, email: user.email }, config.jwtSecret, { expiresIn: '15m' })
+  // A blocked account, or a session from before the password was changed (session version
+  // raised), cannot be refreshed: that is what signs it out.
+  if (user.blocked_at || (payload.sv || 0) !== (user.session_version || 0)) {
+    const err = new Error('Your session has ended. Please sign in again.')
+    err.status = 401
+    throw err
+  }
+
+  const accessToken = jwt.sign({ id: user.id, email: user.email, sv: user.session_version || 0 }, config.jwtSecret, { expiresIn: '15m' })
   return { accessToken, user }
 }
 

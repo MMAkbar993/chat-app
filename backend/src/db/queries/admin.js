@@ -341,7 +341,7 @@ export async function deleteManagedUser(id) {
 
 export async function blockManagedUser(id) {
   await query(
-    `UPDATE users SET is_active=false, blocked_at=NOW() WHERE id=$1 AND is_admin=false`,
+    `UPDATE users SET is_active=false, blocked_at=NOW(), session_version = session_version + 1 WHERE id=$1 AND is_admin=false`,
     [id]
   )
 }

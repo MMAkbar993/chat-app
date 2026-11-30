@@ -10,6 +10,12 @@ export function isAccessTokenPayload(payload) {
   return Boolean(payload && typeof payload.id === 'string' && !payload.purpose && !payload.gid && !payload.sub)
 }
 
+// The account behind a valid sign-in token may still not be allowed in: blocked by an admin, or
+// the session is older than the last password change (session version raised).
+export function sessionStillValid(payload, user) {
+  return Boolean(user) && !user.blocked_at && (payload.sv || 0) === (user.session_version || 0)
+}
+
 export async function authMiddleware(req, res, next) {
   const authHeader = req.headers['authorization']
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -21,6 +27,7 @@ export async function authMiddleware(req, res, next) {
     if (!isAccessTokenPayload(payload)) return res.status(401).json({ error: 'Invalid or expired token' })
     const user = await findUserById(payload.id)
     if (!user) return res.status(401).json({ error: 'User not found' })
+    if (!sessionStillValid(payload, user)) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' })
     req.user = user
     next()
   } catch {
@@ -39,7 +46,7 @@ export async function optionalAuthMiddleware(req, res, next) {
   try {
     const payload = jwt.verify(token, config.jwtSecret)
     const user = isAccessTokenPayload(payload) ? await findUserById(payload.id) : null
-    if (user) req.user = user
+    if (user && sessionStillValid(payload, user)) req.user = user
   } catch {
     // Expired/invalid token on an optional-auth route — proceed as signed out rather than
     // failing a request that doesn't actually require a session.

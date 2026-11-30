@@ -391,6 +391,9 @@ export async function deleteUser(req, res, next) {
 export async function blockUser(req, res, next) {
   try {
     await blockManagedUser(req.params.id)
+    // Signed out at once: the session version went up (API and refresh refuse it) and any open
+    // live connection is dropped now rather than when it next reconnects.
+    getIo()?.in(`user:${req.params.id}`).disconnectSockets(true)
     res.json({ message: 'User blocked' })
   } catch (err) {
     next(err)

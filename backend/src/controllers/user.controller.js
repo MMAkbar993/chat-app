@@ -5,6 +5,8 @@ import { getEmailPreferences, setEmailPreference, EMAIL_KINDS } from '../service
 import { buildDataExport } from '../services/dataExport.service.js'
 import { getSocialConnections } from '../db/queries/auth_extras.js'
 import { sendPasswordChangedEmail, sendEmailChangedEmail } from '../config/email.js'
+import { signTokens } from '../services/auth.service.js'
+import { REFRESH_COOKIE_OPTIONS } from './auth.controller.js'
 import { isAllowedDisplayName } from '../utils/names.js'
 import { getProfileBusiness } from '../db/queries/businesses.js'
 import { loadPublicProfile } from '../services/publicProfile.service.js'
@@ -356,9 +358,16 @@ export async function changePassword(req, res, next) {
     const valid = await bcrypt.compare(old_password, result.rows[0].password_hash)
     if (!valid) return res.status(400).json({ error: 'Current password is incorrect' })
     const newHash = await bcrypt.hash(new_password, 12)
-    await query(`UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2`, [newHash, req.user.id])
+    // Raising the session version signs out every other device (whoever may have had the old
+    // password); this one gets a fresh session straight away.
+    const { rows: [u] } = await query(
+      `UPDATE users SET password_hash = $1, updated_at = NOW(), session_version = session_version + 1 WHERE id = $2 RETURNING session_version`,
+      [newHash, req.user.id]
+    )
+    const { accessToken, refreshToken } = signTokens(req.user.id, req.user.email, u.session_version)
+    res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS(process.env.NODE_ENV))
     sendPasswordChangedEmail(req.user.email).catch(() => {})
-    res.json({ success: true })
+    res.json({ success: true, accessToken })
   } catch (err) {
     next(err)
   }
