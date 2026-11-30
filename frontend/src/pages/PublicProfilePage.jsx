@@ -138,7 +138,8 @@ export default function PublicProfilePage() {
             href={sc.profile_url || '#'}
             target="_blank"
             rel="noopener noreferrer"
-            title={`${meta.label} (verified)`}
+            // "verified" only when linked by signing in to that account, not a typed-in address.
+            title={sc.verified ? `${meta.label} (verified)` : meta.label}
             aria-label={meta.label}
             className="w-10 h-10 rounded-full border border-gray-200 bg-white hover:border-violet-300 flex items-center justify-center transition-colors"
           >

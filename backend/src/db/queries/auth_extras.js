@@ -102,7 +102,8 @@ export async function deleteSocialConnection(userId, platform) {
 
 export async function getSocialConnections(userId) {
   const result = await query(
-    `SELECT platform, username, display_name, profile_url, created_at
+    `SELECT platform, username, display_name, profile_url, created_at,
+            (platform_user_id IS NOT NULL) AS verified
      FROM social_connections WHERE user_id = $1 ORDER BY platform`,
     [userId]
   )
@@ -111,7 +112,9 @@ export async function getSocialConnections(userId) {
 
 export async function getPublicSocialConnections(userId) {
   const result = await query(
-    `SELECT platform, username, display_name, profile_url
+    `SELECT platform, username, display_name, profile_url,
+            -- Verified only when linked by signing in to that account, not a typed-in address.
+            (platform_user_id IS NOT NULL) AS verified
      FROM social_connections WHERE user_id = $1 ORDER BY platform`,
     [userId]
   )

@@ -588,13 +588,31 @@ export async function socialCallback(req, res) {
   }
 }
 
+// Typed-in profile addresses: a real https address on that site, nothing else (no other domains,
+// no javascript: or data: links). They are shown on the profile but never as verified.
+function profileAddress(raw, hosts, pathPrefix = '/') {
+  let text = String(raw || '').trim()
+  // "linkedin.com/in/sam" as people often type it: assume https. Anything with its own scheme
+  // (javascript:, data:, ...) is left as it is and refused below.
+  if (text && !/^[a-z][a-z0-9+.-]*:/i.test(text)) text = `https://${text}`
+  let u
+  try { u = new URL(text) } catch { return null }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+  const host = u.hostname.toLowerCase()
+  if (!hosts.some((h) => host === h || host.endsWith(`.${h}`))) return null
+  if (!u.pathname.toLowerCase().startsWith(pathPrefix)) return null
+  u.protocol = 'https:'
+  u.hash = ''
+  return u.toString()
+}
+
 export async function saveLinkedinUrl(req, res, next) {
   try {
     const { url } = req.body
     if (!url || !url.trim()) return res.status(400).json({ error: 'URL is required' })
-    const trimmed = url.trim()
-    if (!trimmed.includes('linkedin.com/in/')) {
-      return res.status(400).json({ error: 'Please provide a valid LinkedIn profile URL' })
+    const trimmed = profileAddress(url, ['linkedin.com'], '/in/')
+    if (!trimmed) {
+      return res.status(400).json({ error: 'Please provide a valid LinkedIn profile URL, like https://www.linkedin.com/in/your-name' })
     }
     await upsertSocialConnection(req.user.id, 'linkedin', {
       platformUserId: null,
@@ -614,9 +632,10 @@ export async function saveLinkedinUrl(req, res, next) {
 export async function saveAffiliateRouletteUrl(req, res, next) {
   try {
     const { url } = req.body
-    const trimmed = (url || '').trim()
-    if (trimmed && !trimmed.startsWith('http')) {
-      return res.status(400).json({ error: 'Please provide a valid URL starting with http(s)://' })
+    const raw = (url || '').trim()
+    const trimmed = raw ? profileAddress(raw, ['affiliateroulette.com']) : ''
+    if (raw && !trimmed) {
+      return res.status(400).json({ error: 'Please provide your Affiliate Roulette profile address (on affiliateroulette.com)' })
     }
     if (trimmed) {
       await upsertSocialConnection(req.user.id, 'affiliate_roulette', {
