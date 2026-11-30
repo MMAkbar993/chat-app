@@ -3,7 +3,7 @@ import multer from 'multer'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { adminAuthMiddleware } from '../middleware/adminAuth.js'
-import { imageOnlyFilter } from '../middleware/fileFilters.js'
+import { imageOnlyFilter, imageExtension } from '../middleware/fileFilters.js'
 import { adminAuthLimiter, adminSignupLimiter } from '../middleware/rateLimit.js'
 import {
   adminSignup,
@@ -119,7 +119,7 @@ adminRouter.post('/settings/password', changePassword)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const adImageStorage = multer.diskStorage({
   destination: path.join(__dirname, '../../uploads'),
-  filename: (req, file, cb) => cb(null, `ad-${Date.now()}${path.extname(file.originalname)}`),
+  filename: (req, file, cb) => cb(null, `ad-${Date.now()}${imageExtension(file)}`),
 })
 const adImageUpload = multer({ storage: adImageStorage, limits: { fileSize: 2 * 1024 * 1024 }, fileFilter: imageOnlyFilter })
 

@@ -50,3 +50,19 @@ export function safeFileFilter(req, file, cb) {
   }
   cb(null, true)
 }
+
+// The extension a public image is saved with comes from its checked type, never from the name
+// the uploader gave it: a file called x.svg (or x.xml) that only claims to be image/png would
+// otherwise be stored and served as SVG from our own site, where it could carry script.
+const IMAGE_EXTENSIONS = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp' }
+export function imageExtension(file) {
+  return IMAGE_EXTENSIONS[file.mimetype] || '.img'
+}
+
+// Message attachments keep their own extension (it decides how the file opens), cleaned to
+// letters and digits only.
+export function safeExtension(originalName) {
+  const i = String(originalName || '').lastIndexOf('.')
+  if (i === -1) return ''
+  return String(originalName).slice(i).toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 10)
+}

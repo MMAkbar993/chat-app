@@ -14,7 +14,7 @@ import {
   getNotifications, markNotificationsRead, clearNotifications,
 } from '../controllers/notification.controller.js'
 import { blockUserHandler, unblockUserHandler, reportUserHandler, submitFeedback } from '../controllers/user_actions.controller.js'
-import { imageOnlyFilter } from '../middleware/fileFilters.js'
+import { imageOnlyFilter, imageExtension } from '../middleware/fileFilters.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const uploadDir = path.join(__dirname, '../../uploads')
@@ -22,8 +22,7 @@ const uploadDir = path.join(__dirname, '../../uploads')
 const storage = multer.diskStorage({
   destination: uploadDir,
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname)
-    cb(null, `avatar-${req.user.id}-${Date.now()}${ext}`)
+    cb(null, `avatar-${req.user.id}-${Date.now()}${imageExtension(file)}`)
   },
 })
 const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: imageOnlyFilter })

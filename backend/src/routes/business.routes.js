@@ -3,7 +3,7 @@ import multer from 'multer'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { authMiddleware } from '../middleware/auth.js'
-import { imageOnlyFilter } from '../middleware/fileFilters.js'
+import { imageOnlyFilter, imageExtension } from '../middleware/fileFilters.js'
 import {
   listMyBusinesses, createMyBusiness, updateMyBusiness, deleteMyBusiness,
   uploadBusinessLogo, uploadBusinessCover, getPublicBusiness,
@@ -17,8 +17,7 @@ const uploadDir = path.join(__dirname, '../../uploads')
 const storage = multer.diskStorage({
   destination: uploadDir,
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname)
-    cb(null, `business-${req.params.id}-${Date.now()}${ext}`)
+    cb(null, `business-${req.params.id}-${Date.now()}${imageExtension(file)}`)
   },
 })
 const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: imageOnlyFilter })

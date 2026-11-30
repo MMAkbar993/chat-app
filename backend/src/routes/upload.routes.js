@@ -5,13 +5,12 @@ import path from 'path'
 import { uploadMessageFile } from '../controllers/upload.controller.js'
 import { startChunkedUpload, receiveChunk, completeChunkedUpload } from '../controllers/chunkedUpload.controller.js'
 import { SINGLE_UPLOAD_BYTES, UPLOAD_DIR } from '../utils/uploads.js'
-import { safeFileFilter } from '../middleware/fileFilters.js'
+import { safeFileFilter, safeExtension } from '../middleware/fileFilters.js'
 
 const storage = multer.diskStorage({
   destination: UPLOAD_DIR,
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname)
-    cb(null, `msg-${req.user.id}-${Date.now()}${ext}`)
+    cb(null, `msg-${req.user.id}-${Date.now()}${safeExtension(file.originalname)}`)
   },
 })
 // One request carries at most SINGLE_UPLOAD_BYTES (Cloudflare's limit); bigger files use the

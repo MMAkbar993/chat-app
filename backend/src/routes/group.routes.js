@@ -7,7 +7,7 @@ import {
   listGroups, createGroup, getGroup, updateGroup, addMember, removeMember, leaveGroup, uploadGroupAvatar,
   createInviteLink, revokeInviteLink, getInvitePreview, joinByInvite, deleteGroup,
 } from '../controllers/group.controller.js'
-import { imageOnlyFilter } from '../middleware/fileFilters.js'
+import { imageOnlyFilter, imageExtension } from '../middleware/fileFilters.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const uploadDir = path.join(__dirname, '../../uploads')
@@ -15,8 +15,7 @@ const uploadDir = path.join(__dirname, '../../uploads')
 const storage = multer.diskStorage({
   destination: uploadDir,
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname)
-    cb(null, `group-${req.params.id}-${Date.now()}${ext}`)
+    cb(null, `group-${req.params.id}-${Date.now()}${imageExtension(file)}`)
   },
 })
 const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: imageOnlyFilter })
