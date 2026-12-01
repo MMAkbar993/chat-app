@@ -1,5 +1,8 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { displayNameOptions } from '../../utils/displayName'
+import { updateProfile } from '../../api/users'
+import { useAuth } from '../../context/AuthContext'
 
 const CHECK = 'M5 13l4 4L19 7'
 
@@ -23,11 +26,29 @@ function Tick({ className = 'w-4 h-4' }) {
   )
 }
 
-// What other members will see once verified, drawn with the member's own name, and the ways
-// they can choose to show it.
-function WhatOthersSee({ name, username }) {
+// What other members will see once verified, drawn with the member's own name. Tapping a chip
+// saves it as the display name straight away (PATCH /users/me checks it is part of full_name), and
+// verification keeps it as long as it is also part of the name on the ID (backend utils/names.js).
+function WhatOthersSee({ name, username, current, onChosen }) {
+  const [saving, setSaving] = useState(null)
+  const [error, setError] = useState('')
   const options = displayNameOptions(name).slice(0, 4)
-  const shown = options[0] || 'Your name'
+  const chosen = options.includes(current) ? current : options[0]
+  const shown = chosen || 'Your name'
+
+  const choose = async (option) => {
+    if (option === chosen || saving) return
+    setSaving(option)
+    setError('')
+    try {
+      const data = await updateProfile({ display_name: option })
+      onChosen?.(data.user)
+    } catch {
+      setError('Could not save that name. Please try again.')
+    } finally {
+      setSaving(null)
+    }
+  }
   const initials = shown.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
   return (
     <div className="rounded-xl border border-gray-100 bg-gray-50 p-3.5 text-left">
@@ -48,13 +69,24 @@ function WhatOthersSee({ name, username }) {
         <>
           <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">Choose how your name appears</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {options.map((o, i) => (
-              <span key={o} className={`rounded-full px-2.5 py-1 text-xs font-medium ${i === 0 ? 'bg-violet-600 text-white' : 'bg-white border border-gray-200 text-gray-600'}`}>
-                {o}
-              </span>
-            ))}
+            {options.map((o) => {
+              const active = o === chosen
+              return (
+                <button
+                  key={o}
+                  type="button"
+                  onClick={() => choose(o)}
+                  disabled={Boolean(saving)}
+                  aria-pressed={active}
+                  className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-wait ${active ? 'bg-violet-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-violet-300 hover:text-violet-700'} ${saving === o ? 'opacity-60' : ''}`}
+                >
+                  {o}
+                </button>
+              )
+            })}
           </div>
-          <p className="mt-1.5 text-xs text-gray-500">Any part of the name on your ID. Change it any time in Settings.</p>
+          {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
+          <p className="mt-1.5 text-xs text-gray-500">Tap one to choose it. It must match the name on your ID. Change it any time in Settings.</p>
         </>
       )}
     </div>
@@ -64,6 +96,7 @@ function WhatOthersSee({ name, username }) {
 // The first screen of the identity check (pages/VerifyPage.jsx), before the member is sent to
 // Didit. `user` is the signed-in member, for the name preview; `onStart` opens the check.
 export default function VerifyIntro({ user, onStart }) {
+  const { setUser } = useAuth()
   return (
     <>
       <h2 className="text-xl font-bold text-gray-900 mb-1.5">Verify your identity</h2>
@@ -83,7 +116,12 @@ export default function VerifyIntro({ user, onStart }) {
         ))}
       </ol>
 
-      <WhatOthersSee name={user?.full_name || user?.display_name} username={user?.username} />
+      <WhatOthersSee
+        name={user?.full_name || user?.display_name}
+        username={user?.username}
+        current={user?.display_name}
+        onChosen={(updated) => setUser((u) => (u ? { ...u, display_name: updated?.display_name ?? u.display_name } : u))}
+      />
 
       <button
         onClick={onStart}
