@@ -26,6 +26,7 @@ const EMAIL_LABELS = {
   website_verify_code: 'Website Verification Code (Representative)',
   admin_new_signup: 'Admin: New Signup',
   kyc_reminder: 'KYC Reminder (finish ID check)',
+  kyc_deadline_reminder: 'Verify Within 24 Hours Reminder',
   giveaway_code: 'Christmas Giveaway: Sign In Code',
   pro_ending_soon: 'Free Pro Ending Soon (7 days before)',
   giveaway_draw_winner: 'Christmas Giveaway: Grand Prize Draw Winner',
@@ -48,6 +49,7 @@ const EMAIL_PLACEHOLDERS = {
   admin_new_signup: ['appName', 'username', 'email', 'fullName', 'currentYear'],
   giveaway_code: ['appName', 'code', 'currentYear'],
   pro_ending_soon: ['appName', 'name', 'endDate', 'upgradeUrl', 'currentYear'],
+  kyc_deadline_reminder: ['appName', 'name', 'hoursLeft', 'verifyUrl', 'currentYear'],
   giveaway_draw_winner: ['appName', 'prizeName', 'code', 'claimUrl', 'claimDeadline', 'currentYear'],
 }
 
