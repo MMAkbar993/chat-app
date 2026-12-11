@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { displayNameOptions } from '../../utils/displayName'
 import { updateProfile } from '../../api/users'
 import { useAuth } from '../../context/AuthContext'
+import { kycAccess, msUntilDeadline, timeLeftLabel } from '../../utils/kycAccess'
 
 const CHECK = 'M5 13l4 4L19 7'
 
@@ -93,12 +94,39 @@ function WhatOthersSee({ name, username, current, onChosen }) {
   )
 }
 
+// For a new member inside their 24 hours (utils/kycAccess.js): they can go into the app now and
+// come back to the check. Also shown under a failed check (pages/VerifyPage.jsx).
+export function VerifyLater({ user }) {
+  // Read once when the screen opens: a countdown is not needed here.
+  const [openedAt] = useState(() => Date.now())
+  if (kycAccess(user, openedAt) !== 'grace') return null
+  return (
+    <div className="mt-5 border-t border-gray-100 pt-4">
+      <p className="text-sm font-semibold text-gray-900">Don't have your ID handy?</p>
+      <p className="mt-1 text-xs text-gray-500">
+        You can look around Pulse now and verify within the next {timeLeftLabel(msUntilDeadline(user, openedAt))}.
+        Messages, calls and groups open once you are verified.
+      </p>
+      <Link to="/chat" className="mt-2 inline-block text-sm font-semibold text-violet-600 hover:underline">
+        Verify later →
+      </Link>
+    </div>
+  )
+}
+
 // The first screen of the identity check (pages/VerifyPage.jsx), before the member is sent to
 // Didit. `user` is the signed-in member, for the name preview; `onStart` opens the check.
 export default function VerifyIntro({ user, onStart }) {
   const { setUser } = useAuth()
+  const [openedAt] = useState(() => Date.now())
+  const timeIsUp = user?.kyc_deadline && kycAccess(user, openedAt) === 'locked'
   return (
     <>
+      {timeIsUp && (
+        <p className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-800">
+          Your 24 hours to verify have run out. Verify your ID to keep using Pulse.
+        </p>
+      )}
       <h2 className="text-xl font-bold text-gray-900 mb-1.5">Verify your identity</h2>
       <p className="text-gray-500 text-sm mb-5">
         So everyone knows who they are talking to. It takes about 2 minutes: you need your ID and a camera.
@@ -129,6 +157,7 @@ export default function VerifyIntro({ user, onStart }) {
       >
         Start verification
       </button>
+      <VerifyLater user={user} />
       <p className="mt-3 text-xs text-gray-400">
         Read our{' '}
         <Link to="/kyc-policy" target="_blank" className="text-violet-600 hover:underline">ID Verification Policy</Link>

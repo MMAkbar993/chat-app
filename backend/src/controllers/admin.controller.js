@@ -313,6 +313,33 @@ async function unclaimReminder(id) {
   )
 }
 
+// Sets how long a member who has not verified has left (users.kyc_deadline): a fresh 24 hours for
+// someone who needs more time or signed up before the grace period existed, or a short time (or
+// none) to try the countdown, the reminder emails and the locked screen without waiting a day.
+// Reminders start over, so the right one goes out at the next run (jobs/kycDeadlineReminder.js).
+export async function setKycDeadline(req, res, next) {
+  try {
+    const hours = Number(req.body?.hours)
+    if (!Number.isFinite(hours) || hours < 0 || hours > 72) return res.status(400).json({ error: 'Choose between 0 and 72 hours' })
+    const { rows } = await query(
+      `UPDATE users SET kyc_deadline = NOW() + make_interval(secs => $2::double precision * 3600), kyc_deadline_reminders = 0
+        WHERE id = $1 AND is_admin = false AND kyc_status <> 'verified'
+        RETURNING id`,
+      [req.params.id, hours]
+    )
+    if (!rows[0]) {
+      const found = await query(`SELECT kyc_status FROM users WHERE id = $1 AND is_admin = false`, [req.params.id])
+      if (!found.rows[0]) return res.status(404).json({ error: 'User not found' })
+      return res.status(400).json({ error: 'This member is already verified.' })
+    }
+    // The member's open app picks up the new time at once.
+    getIo()?.to(`user:${req.params.id}`).emit('kyc-deadline-changed')
+    res.json({ user: await getUserDetail(req.params.id) })
+  } catch (err) {
+    next(err)
+  }
+}
+
 export async function sendKycReminder(req, res, next) {
   try {
     const { id } = req.params

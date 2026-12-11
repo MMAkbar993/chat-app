@@ -195,6 +195,55 @@ const KYC_LABELS = {
   failed: 'Failed',
 }
 
+// How long a member who has not verified has left (users.kyc_deadline). New members get 24 hours
+// to look around first. The shortcuts also let an admin try the countdown, the reminder emails
+// (sent within 10 minutes) and the locked screen with a test account without waiting a day.
+function KycDeadlineControls({ detail, onChanged }) {
+  const [busy, setBusy] = useState(null)
+  const [error, setError] = useState('')
+  const [shownAt, setShownAt] = useState(() => Date.now())
+  const deadline = detail.kyc_deadline ? new Date(detail.kyc_deadline) : null
+  const msLeft = deadline ? deadline.getTime() - shownAt : 0
+
+  async function set(hours, key) {
+    setError('')
+    setBusy(key)
+    try {
+      const { data } = await adminClient.post(`/users/${detail.id}/kyc-deadline`, { hours })
+      setShownAt(Date.now())
+      onChanged(data.user)
+    } catch (err) {
+      setError(err.response?.data?.error || 'That did not work. Try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  let summary
+  if (!deadline) summary = 'No time to look around: signed up before the 24 hours existed, so they only see the verify screen.'
+  else if (msLeft <= 0) summary = `Time is up (${deadline.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}). They only see the verify screen.`
+  else {
+    const h = Math.floor(msLeft / 3600000), m = Math.floor((msLeft % 3600000) / 60000)
+    summary = `${h ? `${h}h ` : ''}${m}m left to verify (until ${deadline.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}). They can look around but not message, call or join groups.`
+  }
+  const sent = detail.kyc_deadline_reminders || 0
+
+  const btn = 'text-xs font-semibold px-3 py-2 rounded-lg transition-colors disabled:opacity-40 border border-gray-200 text-gray-600 hover:bg-gray-50'
+  return (
+    <div className="rounded-lg bg-gray-50 border border-gray-100 p-3 space-y-2">
+      <p className="text-xs font-semibold text-gray-700">Time to verify</p>
+      <p className="text-xs text-gray-600">{summary}</p>
+      {deadline && <p className="text-[11px] text-gray-400">Reminder emails sent: {sent === 0 ? 'none yet' : sent === 1 ? 'the early one' : 'the early one and the last one'}.</p>}
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button disabled={!!busy} onClick={() => set(24, 'day')} className={btn}>{busy === 'day' ? 'Saving…' : 'Give 24 hours'}</button>
+        <button disabled={!!busy} onClick={() => set(1, 'hour')} className={btn}>{busy === 'hour' ? 'Saving…' : 'Set to 1 hour left'}</button>
+        <button disabled={!!busy} onClick={() => set(0, 'end')} className={btn}>{busy === 'end' ? 'Saving…' : 'End the time now'}</button>
+      </div>
+    </div>
+  )
+}
+
 // Manual decisions on a member's identity check. The legal name typed here becomes their
 // verified name — the only source their display name can be taken from — so it must match the
 // ID exactly. The server tidies an all-capitals name.
@@ -303,6 +352,7 @@ function KycPanel({ detail, onChanged }) {
       {status === 'pending' && (
         <p className="text-xs text-gray-600">The member has not finished the identity check yet.</p>
       )}
+      {status !== 'verified' && <KycDeadlineControls detail={detail} onChanged={onChanged} />}
 
       {(needsName || status === 'failed') && (
         <div>

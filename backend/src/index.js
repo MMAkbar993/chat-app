@@ -9,6 +9,7 @@ import { cleanUpUploads } from './jobs/uploadCleanup.js'
 import { warnIfTurnstileMissing } from './services/giveawayJoin.service.js'
 import { warnIfHostMissing } from './services/giveawayClaim.service.js'
 import { remindProEndingSoon } from './jobs/proEndingReminder.js'
+import { remindKycDeadline } from './jobs/kycDeadlineReminder.js'
 import { runAutomaticDraw } from './services/giveawayDraw.service.js'
 import { recordError } from './services/errorMonitor.service.js'
 
@@ -28,6 +29,7 @@ process.on('uncaughtException', (err) => {
 
 const UNREAD_EMAIL_INTERVAL_MS = 15 * 60 * 1000
 const KYC_PURGE_INTERVAL_MS = 60 * 60 * 1000
+const KYC_DEADLINE_REMINDER_INTERVAL_MS = 10 * 60 * 1000
 
 async function start() {
   await checkConnection()
@@ -54,6 +56,10 @@ async function start() {
   const remindPro = () => remindProEndingSoon().catch((err) => console.error('remindProEndingSoon failed:', err.message))
   remindPro()
   setInterval(remindPro, KYC_PURGE_INTERVAL_MS)
+  // New members' 24 hours to verify: an early and a last reminder (jobs/kycDeadlineReminder.js).
+  const remindKyc = () => remindKycDeadline().catch((err) => console.error('remindKycDeadline failed:', err.message))
+  remindKyc()
+  setInterval(remindKyc, KYC_DEADLINE_REMINDER_INTERVAL_MS)
   // Christmas Grand Prize Draw: draws by itself within the hour after the giveaway ends.
   const draw = () => runAutomaticDraw().catch((err) => console.error('Grand Prize Draw failed:', err.message))
   draw()

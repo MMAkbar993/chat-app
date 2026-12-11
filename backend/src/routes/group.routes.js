@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authMiddleware, optionalAuthMiddleware } from '../middleware/auth.js'
+import { requireVerified } from '../middleware/requireVerified.js'
 import multer from 'multer'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -31,17 +32,17 @@ groupRouter.get('/invite/:code', optionalAuthMiddleware, getInvitePreview)
 
 groupRouter.use(authMiddleware)
 
-groupRouter.post('/invite/:code/join', joinByInvite)
+groupRouter.post('/invite/:code/join', requireVerified, joinByInvite)
 
 groupRouter.get('/', listGroups)
-groupRouter.post('/', createGroup)
+groupRouter.post('/', requireVerified, createGroup)
 groupRouter.get('/:id', getGroup)
 groupRouter.patch('/:id', updateGroup)
 groupRouter.post('/:id/avatar', upload.single('avatar'), uploadGroupAvatar)
-groupRouter.post('/:id/members', addMember)
+groupRouter.post('/:id/members', requireVerified, addMember)
 groupRouter.delete('/:id/members/:userId', removeMember)
 groupRouter.delete('/:id/leave', leaveGroup)
-groupRouter.post('/:id/invite', createInviteLink)
+groupRouter.post('/:id/invite', requireVerified, createInviteLink)
 groupRouter.delete('/:id/invite', revokeInviteLink)
 
 // Deletes the group for everyone — distinct from /leave, which only removes the caller.

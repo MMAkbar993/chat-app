@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { authMiddleware } from '../middleware/auth.js'
+import { requireVerified } from '../middleware/requireVerified.js'
 import multer from 'multer'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -53,7 +54,7 @@ userRouter.post('/me/website/verify-confirm', confirmWebsiteVerification)
 userRouter.post('/me/website/rep-email-code', sendRepEmailCode)
 userRouter.post('/me/website/rep-email-confirm', confirmRepEmailCode)
 userRouter.delete('/me/website/representation-for', removeMyRepresentation)
-userRouter.post('/me/website/request-representation', requestRepresentation)
+userRouter.post('/me/website/request-representation', requireVerified, requestRepresentation)
 userRouter.delete('/me/website/representation', revokeRepresentation)
 userRouter.get('/me/website/:id/representatives', getWebsiteRepresentatives)
 userRouter.post('/me/website/:id/transfer', transferWebsiteOwnership)

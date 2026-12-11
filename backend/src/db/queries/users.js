@@ -5,7 +5,7 @@ export async function createUser({ full_name, username, country, email, primary_
   const result = await query(
     `INSERT INTO users (full_name, username, country, email, primary_role, primary_role_other, phone, password_hash)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, full_name, username, country, email, primary_role, primary_role_other, phone, subscription_status, kyc_status, is_active, created_at`,
+     RETURNING id, full_name, username, country, email, primary_role, primary_role_other, phone, subscription_status, kyc_status, kyc_deadline, is_active, created_at`,
     [full_name, username, country, email, primary_role, primary_role_other || null, phone || null, password_hash]
   )
   return result.rows[0]
@@ -23,7 +23,7 @@ export async function findUserById(id) {
   const result = await query(
     `SELECT id, full_name, username, country, location, email, primary_role, primary_role_other, phone,
             stripe_customer_id, stripe_subscription_id, subscription_plan,
-            subscription_status, kyc_status, kyc_session_id, is_active, created_at,
+            subscription_status, kyc_status, kyc_session_id, kyc_deadline, is_active, created_at,
             avatar_url, display_name, bio, status, gender, website, date_of_birth,
             website_verified, website_verify_token,
             job_title, company_name, website_representation_approved, has_seen_tour, timezone, pro_ends_at, gift_pro_seen_for, blocked_at, session_version

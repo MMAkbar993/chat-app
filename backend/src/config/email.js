@@ -224,6 +224,41 @@ export async function sendKycReminderEmail(email, name, userId) {
   return true
 }
 
+// "4 hours", "1 hour" or "less than an hour", rounded down so the email never promises more time
+// than is left.
+export function timeLeftText(deadline, now = Date.now()) {
+  const hours = Math.floor((new Date(deadline).getTime() - now) / 3600000)
+  if (hours < 1) return 'less than an hour'
+  return hours === 1 ? '1 hour' : `${hours} hours`
+}
+
+// A new member who has not verified yet, with time left before their 24 hours run out
+// (jobs/kycDeadlineReminder.js). Returns false when the template is switched off in System Emails.
+export async function sendKycDeadlineReminderEmail(email, name, deadline, userId) {
+  const setting = await getEmailSetting('kyc_deadline_reminder')
+  if (setting && !setting.enabled) return false
+
+  const hoursLeft = timeLeftText(deadline)
+  const verifyUrl = `${config.frontendUrl}/verify`
+  const vars = { appName: APP_NAME, name: escapeHtml(name || 'there'), hoursLeft, verifyUrl }
+  const subject = setting ? render(setting.subject, vars) : `Verify your ID within ${hoursLeft} to keep your ${APP_NAME} account`
+  const opt = optionalEmail(userId, 'reminders')
+  const html = (setting ? render(setting.body_html, vars) : `
+      <div style="font-family:sans-serif;max-width:480px;margin:auto">
+        <h2 style="color:#7c3aed">Finish your ID check</h2>
+        <p>Hi ${escapeHtml(name || 'there')}, you have <strong>${hoursLeft}</strong> left to verify your ID on ${APP_NAME}.</p>
+        <p><a href="${verifyUrl}" style="color:#7c3aed;font-weight:bold">Verify my ID</a></p>
+      </div>
+    `) + opt.footer
+
+  if (!transporter) {
+    console.log(`[DEV] Verify deadline reminder for ${email} (${hoursLeft} left)${opt.headers ? ' (with unsubscribe)' : ''}`)
+    return true
+  }
+  await transporter.sendMail({ from: MAIL_FROM, to: email, subject, html, headers: opt.headers })
+  return true
+}
+
 export async function sendWelcomeEmail(email, name) {
   const setting = await getEmailSetting('welcome')
   if (setting && !setting.enabled) return

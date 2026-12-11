@@ -18,6 +18,14 @@ const pendingGroupCalls = new Map() // callId → { callerId, pending: Set<userI
 const recentSends = new Map()       // "userId:clientId" → Promise of the ack, so a resend is not a second message
 const RECENT_SEND_TTL_MS = 5 * 60 * 1000
 
+// Live actions that reach another member need a verified ID, the same rule as the API
+// (middleware/requireVerified.js). A member inside their 24 hours to verify can stay connected
+// (to see their notifications and when they become verified) but cannot do any of these.
+const VERIFIED_ONLY_EVENTS = new Set([
+  'send-message', 'toggle-reaction', 'typing', 'stop-typing',
+  'call-initiate', 'call-accept', 'group-call-join',
+])
+
 function groupBySender(rows) {
   const map = {}
   rows.forEach(({ id, sender_id }) => {
@@ -64,6 +72,18 @@ export function initSocket(httpServer) {
 
   io.on('connection', (socket) => {
     const userId = socket.userId
+
+    // Checked against the database until the member is verified; verification is never undone
+    // while connected, so after that the answer is remembered for this connection.
+    let verified = false
+    socket.use(async ([event, ...args], next) => {
+      if (verified || !VERIFIED_ONLY_EVENTS.has(event)) return next()
+      const user = await findUserById(userId).catch(() => null)
+      if (user?.kyc_status === 'verified') { verified = true; return next() }
+      const ack = args[args.length - 1]
+      if (typeof ack === 'function') ack({ ok: false, error: 'Please verify your ID first. It takes about 2 minutes.', code: 'verify_first' })
+      if (event === 'call-initiate') socket.emit('call-blocked', { reason: 'verify_first' })
+    })
     onlineUsers.set(userId, (onlineUsers.get(userId) || 0) + 1)
 
     socket.join(`user:${userId}`)

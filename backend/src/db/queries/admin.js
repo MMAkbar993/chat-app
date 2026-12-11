@@ -48,7 +48,7 @@ export async function getUserDetail(id) {
   const userResult = await query(
     `SELECT id, full_name, display_name, username, email, phone, country, avatar_url, is_active, blocked_at,
             created_at, last_seen_at, login_count, kyc_status, kyc_session_id, subscription_plan, subscription_status,
-            kyc_reminded_at, kyc_reminder_count, pro_ends_at
+            kyc_reminded_at, kyc_reminder_count, pro_ends_at, kyc_deadline, kyc_deadline_reminders
      FROM users WHERE id = $1 AND is_admin = false`,
     [id]
   )

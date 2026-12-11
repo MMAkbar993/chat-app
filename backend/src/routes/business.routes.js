@@ -3,6 +3,7 @@ import multer from 'multer'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { authMiddleware } from '../middleware/auth.js'
+import { requireVerified } from '../middleware/requireVerified.js'
 import { imageOnlyFilter, imageExtension } from '../middleware/fileFilters.js'
 import {
   listMyBusinesses, createMyBusiness, updateMyBusiness, deleteMyBusiness,
@@ -29,7 +30,7 @@ businessRouter.get('/slug/:slug', getPublicBusiness)
 
 businessRouter.use(authMiddleware)
 businessRouter.get('/me', listMyBusinesses)
-businessRouter.post('/', createMyBusiness)
+businessRouter.post('/', requireVerified, createMyBusiness)
 businessRouter.patch('/:id', updateMyBusiness)
 businessRouter.delete('/:id', deleteMyBusiness)
 businessRouter.post('/:id/logo', upload.single('file'), uploadBusinessLogo)

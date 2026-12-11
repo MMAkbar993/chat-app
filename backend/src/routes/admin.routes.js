@@ -38,7 +38,7 @@ import {
   adminCreateAd,
   adminUpdateAd,
   adminDeleteAd,
-  adminUploadAdImage, sendKycReminder, sendKycReminderToAllPending } from '../controllers/admin.controller.js'
+  adminUploadAdImage, sendKycReminder, sendKycReminderToAllPending, setKycDeadline } from '../controllers/admin.controller.js'
 
 import {
   adminGiveawayOverview, adminGiveawayEntrants, adminGiveawayBlockEntrant, adminGiveawayWins,
@@ -71,6 +71,7 @@ adminRouter.get('/users/:id', getUserDetailHandler)
 adminRouter.patch('/users/:id/package', changeUserPackage)
 adminRouter.post('/users/:id/kyc', kycAction)
 adminRouter.post('/users/:id/kyc-reminder', sendKycReminder)
+adminRouter.post('/users/:id/kyc-deadline', setKycDeadline)
 adminRouter.post('/kyc-reminders', sendKycReminderToAllPending)
 
 adminRouter.get('/reports', listReports)

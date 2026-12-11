@@ -23,13 +23,17 @@ import { query } from '../config/database.js'
 // already added as a contact — otherwise any stranger who finds them can drop them into any
 // group unannounced, which is the whole thing the setting exists to stop. Checked server-side
 // because the client hiding a name from a picker is a courtesy, not a boundary.
-async function canAddToGroup(targetUserId, inviterId) {
+// 'ok', 'unverified' (only verified members can be in groups) or 'restricted' (they only accept
+// group invites from their own contacts).
+async function groupAddCheck(targetUserId, inviterId) {
   const result = await query(
-    `SELECT restrict_group_add FROM users WHERE id = $1`,
+    `SELECT restrict_group_add, kyc_status FROM users WHERE id = $1`,
     [targetUserId]
   )
-  if (!result.rows[0]?.restrict_group_add) return true
-  return isContact(targetUserId, inviterId)
+  const target = result.rows[0]
+  if (!target || target.kyc_status !== 'verified') return 'unverified'
+  if (!target.restrict_group_add) return 'ok'
+  return (await isContact(targetUserId, inviterId)) ? 'ok' : 'restricted'
 }
 
 export async function listGroups(req, res, next) {
@@ -56,7 +60,7 @@ export async function createGroup(req, res, next) {
     let skipped = 0
     for (const id of ids) {
       if (id === req.user.id) continue
-      if (!(await canAddToGroup(id, req.user.id))) { skipped++; continue }
+      if ((await groupAddCheck(id, req.user.id)) !== 'ok') { skipped++; continue }
       await addParticipant(group.id, id)
     }
 
@@ -130,7 +134,11 @@ export async function addMember(req, res, next) {
       return res.status(403).json({ error: 'Only group admins can add members' })
     }
     if (!/^[0-9a-f-]{36}$/i.test(String(userId || ''))) return res.status(400).json({ error: 'Choose someone to add' })
-    if (!(await canAddToGroup(userId, req.user.id))) {
+    const check = await groupAddCheck(userId, req.user.id)
+    if (check === 'unverified') {
+      return res.status(403).json({ error: 'This person has not verified their ID yet, so they cannot join groups.' })
+    }
+    if (check === 'restricted') {
       return res.status(403).json({
         error: 'This person only accepts group invites from their own contacts.',
         code: 'GROUP_ADD_RESTRICTED',

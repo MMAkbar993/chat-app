@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { askToVerify } from '../utils/kycAccess'
 
 let accessToken = null
 
@@ -52,6 +53,8 @@ client.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config
+    // Something that needs a verified ID (messaging, calls, groups): explain and offer the check.
+    if (error.response?.status === 403 && error.response.data?.code === 'verify_first') askToVerify()
     // Only treat a 401 as "my session expired" if this request actually carried an access
     // token. Unauthenticated requests (login, register, etc.) never do — their 401s are real
     // errors (e.g. wrong password) and must not trigger a refresh + redirect-to-login.

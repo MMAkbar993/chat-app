@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import client from '../api/client'
 import { useAuth } from '../context/AuthContext'
-import VerifyIntro from '../components/verify/VerifyIntro'
+import VerifyIntro, { VerifyLater } from '../components/verify/VerifyIntro'
 
 // Same promise, same words, as the How It Works page. Both rest on verify and purge (backend
 // kyc.service.js deletes the check at Didit once it has a result) and the KYC Policy section 11.
@@ -181,6 +181,7 @@ export default function VerifyPage() {
               {retrying && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
               Try Again
             </button>
+            <VerifyLater user={user} />
           </>
         )}
       </div>

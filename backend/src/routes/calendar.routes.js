@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import jwt from 'jsonwebtoken'
 import { authMiddleware } from '../middleware/auth.js'
+import { requireVerified } from '../middleware/requireVerified.js'
 import { config } from '../config/env.js'
 import { findUserById } from '../db/queries/users.js'
 import { calendarConnect, calendarCallback, getCalendarStatus, scheduleMeeting, calendarDisconnect } from '../controllers/calendar.controller.js'
@@ -27,5 +28,5 @@ export const calendarRouter = Router()
 calendarRouter.get('/connect', connectAuth, calendarConnect)
 calendarRouter.get('/callback', calendarCallback)
 calendarRouter.get('/status', authMiddleware, getCalendarStatus)
-calendarRouter.post('/schedule-meeting', authMiddleware, scheduleMeeting)
+calendarRouter.post('/schedule-meeting', authMiddleware, requireVerified, scheduleMeeting)
 calendarRouter.delete('/disconnect', authMiddleware, calendarDisconnect)

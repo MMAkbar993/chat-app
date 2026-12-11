@@ -95,6 +95,7 @@ export async function searchUsers(username, excludeUserId, limit = 20) {
      WHERE id != $2
        AND username ILIKE $1
        AND is_active = true
+       AND kyc_status = 'verified'
        AND hide_from_search = false
      LIMIT $3`,
     [username, excludeUserId, limit, FREE_EMAIL_DOMAINS]
@@ -110,6 +111,7 @@ export async function searchUsersByCompanyName(companyName, excludeUserId, limit
      FROM users
      WHERE id != $2
        AND is_active = true
+       AND kyc_status = 'verified'
        AND hide_from_search = false
        AND (
          ${collapse('company_name')} LIKE '%' || $1 || '%'

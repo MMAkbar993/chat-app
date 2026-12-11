@@ -29,6 +29,8 @@ import UpgradeModal from '../features/payment/UpgradeModal'
 import GiftProNotice from '../features/payment/GiftProNotice'
 import ProductTour from '../components/onboarding/ProductTour'
 import { apiErrorMessage } from '../utils/apiError'
+import VerifyCountdownBanner from '../components/verify/VerifyCountdownBanner'
+import { askToVerify } from '../utils/kycAccess'
 
 const DARK_MODE_KEY = 'pulse:darkMode'
 
@@ -188,9 +190,10 @@ export default function ChatPage() {
 
     const onCallRejected = () => { setActiveCall(null); setCallMinimized(false) }
 
-    const onCallBlocked = () => {
+    const onCallBlocked = ({ reason } = {}) => {
       setActiveCall(null)
       setCallMinimized(false)
+      if (reason === 'verify_first') { askToVerify(); return }
       showToast("You've used your free monthly call minutes", 'info')
       setShowCallLimitUpgrade(true)
     }
@@ -303,9 +306,11 @@ export default function ChatPage() {
 
   return (
     <div
-      className={`h-dvh flex overflow-hidden ${darkMode ? 'bg-gray-900' : 'bg-white'}`}
+      className={`h-dvh flex flex-col overflow-hidden ${darkMode ? 'bg-gray-900' : 'bg-white'}`}
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
+      <VerifyCountdownBanner darkMode={darkMode} />
+      <div className="flex flex-1 min-h-0 overflow-hidden">
       <h1 className="sr-only">Pulse</h1>
       <Sidebar
         active={section}
@@ -396,6 +401,7 @@ export default function ChatPage() {
         darkMode={darkMode}
         restartSignal={tourRestartCount}
       />
+      </div>
     </div>
   )
 }

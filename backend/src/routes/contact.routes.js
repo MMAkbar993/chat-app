@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { authMiddleware } from '../middleware/auth.js'
+import { requireVerified } from '../middleware/requireVerified.js'
 import { listContacts, addContactHandler, removeContactHandler, searchUsersHandler, updateContactHandler, sendInviteHandler } from '../controllers/contact.controller.js'
 
 export const contactRouter = Router()
@@ -10,4 +11,4 @@ contactRouter.get('/', listContacts)
 contactRouter.post('/', addContactHandler)
 contactRouter.patch('/:contactId', updateContactHandler)
 contactRouter.delete('/:contactId', removeContactHandler)
-contactRouter.post('/invite', sendInviteHandler)
+contactRouter.post('/invite', requireVerified, sendInviteHandler)

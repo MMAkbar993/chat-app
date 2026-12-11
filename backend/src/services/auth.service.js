@@ -82,6 +82,7 @@ export async function loginUser({ email, password }) {
     pro_ends_at: user.pro_ends_at,
     gift_pro_seen_for: user.gift_pro_seen_for,
     kyc_status: user.kyc_status,
+    kyc_deadline: user.kyc_deadline,
     is_active: user.is_active,
     has_seen_tour: user.has_seen_tour,
     session_version: user.session_version,

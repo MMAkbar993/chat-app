@@ -20,6 +20,7 @@ import {
 import { isContact } from '../db/queries/contacts.js'
 import { searchMessages, getMessageById } from '../db/queries/messages.js'
 import { getIo } from '../socket/index.js'
+import { query } from '../config/database.js'
 
 export async function searchMessagesHandler(req, res, next) {
   try {
@@ -49,6 +50,12 @@ export async function getOrCreateDirect(req, res, next) {
 
     let conv = await getDirectConversation(req.user.id, userId)
     if (!conv) {
+      // Only verified members can be messaged: someone still inside their 24 hours to verify
+      // cannot message anyone, and nobody can message them yet either.
+      const target = await query(`SELECT kyc_status FROM users WHERE id = $1`, [userId]).catch(() => ({ rows: [] }))
+      if (target.rows[0]?.kyc_status !== 'verified') {
+        return res.status(403).json({ error: 'This person has not verified their ID yet, so you cannot message them.' })
+      }
       conv = await createConversation({ type: 'direct', createdBy: req.user.id })
       await addParticipant(conv.id, req.user.id)
       await addParticipant(conv.id, userId)

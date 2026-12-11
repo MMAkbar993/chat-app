@@ -8,6 +8,8 @@ import { ToastProvider } from './context/ToastContext'
 import SignupPage from './pages/SignupPage'
 import LoginPage from './pages/LoginPage'
 import VerifyPage from './pages/VerifyPage'
+import VerifyFirstPrompt from './components/verify/VerifyFirstPrompt'
+import { kycAccess } from './utils/kycAccess'
 import ChatPage from './pages/ChatPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import OtpPage from './pages/OtpPage'
@@ -64,7 +66,8 @@ function ProtectedRoute({ children, requireVerified = false }) {
   const { user, loading } = useAuth()
   if (loading) return <Spinner />
   if (!user) return <Navigate to="/login" replace />
-  if (requireVerified && user.kyc_status !== 'verified') return <Navigate to="/verify" replace />
+  // A new member may use the app before the ID check for their first 24 hours (utils/kycAccess.js).
+  if (requireVerified && kycAccess(user) === 'locked') return <Navigate to="/verify" replace />
   return children
 }
 
@@ -113,6 +116,7 @@ export default function App() {
       <PrivateBetaBadge />
       <CookieConsent />
       <AuthProvider>
+        <VerifyFirstPrompt />
         <Routes>
           {/* Auth — guest only */}
           <Route path="/signup" element={<GuestRoute><SignupPage /></GuestRoute>} />
