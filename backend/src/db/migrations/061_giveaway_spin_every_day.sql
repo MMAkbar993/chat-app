@@ -6,6 +6,8 @@
 UPDATE giveaway_prizes SET ends_game = FALSE, updated_at = NOW()
 WHERE key IN ('pro_1m', 'pro_3m') AND ends_game;
 
+-- Migrations re-run on every deploy, so this list must include every outcome added later (062:
+-- entries, not_yet). A shorter list fails once live spins have those outcomes.
 ALTER TABLE giveaway_spins DROP CONSTRAINT IF EXISTS giveaway_spins_outcome_check;
 ALTER TABLE giveaway_spins ADD CONSTRAINT giveaway_spins_outcome_check
-  CHECK (outcome IN ('none', 'prize', 'duplicate', 'limit', 'big_done'));
+  CHECK (outcome IN ('none', 'prize', 'duplicate', 'limit', 'big_done', 'entries', 'not_yet'));
