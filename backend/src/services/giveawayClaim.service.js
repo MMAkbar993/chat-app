@@ -162,8 +162,13 @@ async function openChatAndSave(user, win, proEndsAt) {
   }
 }
 
+// GIVEAWAY_HOST_USERNAME as typed in .env, tidied: a copied handle may start with @ or carry spaces.
+function hostUsername() {
+  return String(process.env.GIVEAWAY_HOST_USERNAME || '').trim().replace(/^@/, '')
+}
+
 async function findHost() {
-  const username = process.env.GIVEAWAY_HOST_USERNAME
+  const username = hostUsername()
   if (!username) {
     console.warn('giveaway claim: GIVEAWAY_HOST_USERNAME is not set, so no chat was opened with the winner.')
     return null
@@ -178,7 +183,7 @@ async function findHost() {
 
 // At start up: say so if winners will not get a chat with the host.
 export async function warnIfHostMissing() {
-  const username = process.env.GIVEAWAY_HOST_USERNAME
+  const username = hostUsername()
   if (!username) {
     if (process.env.NODE_ENV === 'production') console.warn('GIVEAWAY_HOST_USERNAME is not set: giveaway winners will not get a chat with the host when they claim.')
     return
