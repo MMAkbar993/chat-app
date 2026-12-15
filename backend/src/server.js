@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { config } from './config/env.js'
+import { isAllowedOrigin } from './utils/allowedOrigin.js'
 import { authRouter } from './routes/auth.routes.js'
 import { paymentRouter } from './routes/payment.routes.js'
 import { kycRouter } from './routes/kyc.routes.js'
@@ -54,11 +55,21 @@ export function createApp() {
   // together anyway, but an unbounded reflect-any-origin function would be just as unsafe for a
   // credentialed, cookie/token-bearing API). Requests with no Origin header (server-to-server
   // webhooks, curl, mobile clients) skip the check entirely — Origin is a browser-only header.
+  //
+  // The same address Pulse is served on is always allowed (utils/allowedOrigin.js).
+  // A refused request gets a short 403 (logged once per origin), not a 500 with a stack trace.
+  const refusedOrigins = new Set()
+  app.use((req, res, next) => {
+    const origin = req.headers.origin
+    if (isAllowedOrigin(origin, req)) return next()
+    if (!refusedOrigins.has(origin) && refusedOrigins.size < 50) {
+      refusedOrigins.add(origin)
+      console.warn(`CORS: refused requests from ${origin} (add it to CORS_ORIGINS if it should be allowed)`)
+    }
+    res.status(403).json({ error: 'Not allowed from this address' })
+  })
   app.use(cors({
-    origin(origin, callback) {
-      if (!origin || config.corsOrigins.includes(origin)) return callback(null, true)
-      callback(new Error('Not allowed by CORS'))
-    },
+    origin: true, // reached only for allowed origins (above), so the origin is reflected back
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],

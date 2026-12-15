@@ -7,6 +7,7 @@ import { getParticipants, isParticipant, unhideParticipants, isAdminsOnlyMessagi
 import { createCall, updateCallStatus, getMonthlyCallSecondsUsed, getCallById, markCallAnswered, finishCall, isInCall } from '../db/queries/calls.js'
 import { findUserById } from '../db/queries/users.js'
 import { isAccessTokenPayload, sessionStillValid } from '../middleware/auth.js'
+import { isAllowedOrigin } from '../utils/allowedOrigin.js'
 import { toggleReaction, getReactionsForMessage } from '../db/queries/reactions.js'
 import { isProUser, FREE_CALL_SECONDS_PER_MONTH } from '../utils/plan.js'
 
@@ -47,10 +48,13 @@ export function getOnlineUserCount() {
 
 export function initSocket(httpServer) {
   io = new Server(httpServer, {
+    // Same origin rule as the API (utils/allowedOrigin.js): checked in allowRequest, which sees the
+    // request (and so the address it came in on); the CORS headers then reflect that origin.
     cors: {
-      origin: config.frontendUrl,
+      origin: true,
       credentials: true,
     },
+    allowRequest: (req, callback) => callback(null, isAllowedOrigin(req.headers.origin, req)),
   })
 
   io.use(async (socket, next) => {
