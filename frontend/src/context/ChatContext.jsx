@@ -119,12 +119,19 @@ export function ChatProvider({ children }) {
   const openConversation = useCallback(async (conv, opts = {}) => {
     if (opts.messageId) setJumpRequest({ conversationId: conv.id, messageId: opts.messageId, at: Date.now() })
     if (activeConvRef.current?.id === conv.id) return
+    // Set now, not after the next render: the checks below compare against it.
+    activeConvRef.current = conv
     setActiveConversation(conv)
     setMessages([])
     setLoadingMessages(true)
+    // The member may open another chat before this one's messages arrive (more likely when the
+    // server is slow). A late answer must then be dropped, or this chat's messages, names and
+    // photos would appear inside the other one.
+    const stillOpen = () => activeConvRef.current?.id === conv.id
     try {
       socket?.emit('join-conversation', conv.id)
       const data = await getMessages(conv.id)
+      if (!stillOpen()) return
       const first = data.messages || []
       setMessages(enrichMessagesWithReplyMeta(first))
       // A full page back means there's very likely more history behind it; a short page
@@ -132,15 +139,18 @@ export function ChatProvider({ children }) {
       const more = first.length >= MESSAGE_PAGE_SIZE
       hasMoreRef.current = more
       setHasMoreMessages(more)
+      setLoadingMessages(false)
       await markReadApi(conv.id)
+      if (!stillOpen()) return
       socket?.emit('mark-read', { conversationId: conv.id })
       setConversations((prev) =>
         prev.map((c) => (c.id === conv.id ? { ...c, unread_count: 0 } : c))
       )
     } catch (err) {
+      if (!stillOpen()) return
       showToast(apiErrorMessage(err, 'Could not load this chat'), 'error')
     }
-    setLoadingMessages(false)
+    if (stillOpen()) setLoadingMessages(false)
   }, [socket, showToast])
 
   // Older history is fetched a page at a time, keyed on the timestamp of the oldest message
@@ -225,6 +235,7 @@ export function ChatProvider({ children }) {
     if (activeConvRef.current) {
       socket?.emit('leave-conversation', activeConvRef.current.id)
     }
+    activeConvRef.current = null
     setActiveConversation(null)
     setMessages([])
   }, [socket])

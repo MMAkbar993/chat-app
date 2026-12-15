@@ -265,18 +265,21 @@ export default function ChatWindow({ darkMode, onCallStart }) {
     setDroppedFiles(null)
     closeSearch()
     if (!activeConversation?.id) return
+    // A late answer for the chat that was open before must not land in this one.
+    let cancelled = false
     if (activeConversation.type === 'group') {
       getGroup(activeConversation.id)
-        .then((data) => setGroupParticipants(data.group.participants || []))
+        .then((data) => { if (!cancelled) setGroupParticipants(data.group.participants || []) })
         .catch(() => {})
     } else {
       const otherId = activeConversation.other_user_id
       if (otherId) {
         getBlockedUsers()
-          .then(({ blockedIds }) => setIsBlocked(blockedIds.includes(otherId)))
+          .then(({ blockedIds }) => { if (!cancelled) setIsBlocked(blockedIds.includes(otherId)) })
           .catch(() => {})
       }
     }
+    return () => { cancelled = true }
   }, [activeConversation?.id])
 
   useEffect(() => {

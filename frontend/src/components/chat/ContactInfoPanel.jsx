@@ -47,9 +47,18 @@ export default function ContactInfoPanel({ conversation, darkMode, onClose, onCa
   const isMuted = convData.is_muted
   const otherUserId = conversation.other_user_id
 
+  // Switching chats with the panel open: forget the previous person straight away, and drop a late
+  // answer about them, so their photo and name never show for someone else.
+  const [profileFor, setProfileFor] = useState(otherUserId)
+  if (profileFor !== otherUserId) {
+    setProfileFor(otherUserId)
+    setProfile(null)
+  }
   useEffect(() => {
     if (!otherUserId) return
-    getUserById(otherUserId).then((data) => setProfile(data.user || data)).catch(() => {})
+    let cancelled = false
+    getUserById(otherUserId).then((data) => { if (!cancelled) setProfile(data.user || data) }).catch(() => {})
+    return () => { cancelled = true }
   }, [otherUserId])
 
   const photos = messages.filter((m) => m.message_type === 'image' && m.media_url && !m.is_deleted)
