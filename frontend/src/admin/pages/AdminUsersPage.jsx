@@ -220,7 +220,7 @@ function KycDeadlineControls({ detail, onChanged }) {
   }
 
   let summary
-  if (!deadline) summary = 'No time to look around: signed up before the 24 hours existed, so they only see the verify screen.'
+  if (!deadline) summary = 'Signed up before the 24 hours to verify existed and has not been back since. Their 24 hours start the next time they sign in or open Pulse.'
   else if (msLeft <= 0) summary = `Time is up (${deadline.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}). They only see the verify screen.`
   else {
     const h = Math.floor(msLeft / 3600000), m = Math.floor((msLeft % 3600000) / 60000)

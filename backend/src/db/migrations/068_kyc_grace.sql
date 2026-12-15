@@ -2,9 +2,9 @@
 -- kyc_deadline to finish it. Until then they cannot message, call, join groups or post
 -- (middleware/requireVerified.js). After it, the app keeps them on the verify screen.
 --
--- Existing accounts get NULL (no grace period), so members who signed up before this change stay
--- exactly where they were. The default is only set after the column exists, so it applies to new
--- sign ups only. An admin can give anyone a fresh deadline (Admin → Users).
+-- Existing accounts get NULL here. Their 24 hours start the next time they sign in or open the app
+-- (startKycClockIfNeeded in db/queries/users.js). The default is only set after the column exists,
+-- so it applies to new sign ups only. An admin can give anyone a fresh deadline (Admin → Users).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS kyc_deadline TIMESTAMPTZ;
 ALTER TABLE users ALTER COLUMN kyc_deadline SET DEFAULT NOW() + INTERVAL '24 hours';
 

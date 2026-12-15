@@ -19,6 +19,22 @@ export async function findUserByEmail(email) {
   return result.rows[0] || null
 }
 
+// Members who signed up before the 24 hours to verify existed have no deadline (kyc_deadline is
+// NULL). Their 24 hours start the first time they come back: signing in, opening the app, or any
+// signed-in request (Affiliate Roulette, 2026-12-15). Updates `user` in place and returns it.
+// Only ever sets a missing deadline, so it never moves an existing one.
+export async function startKycClockIfNeeded(user) {
+  if (!user || user.kyc_status === 'verified' || user.kyc_deadline) return user
+  const { rows } = await query(
+    `UPDATE users SET kyc_deadline = NOW() + INTERVAL '24 hours', kyc_deadline_reminders = 0
+     WHERE id = $1 AND kyc_deadline IS NULL AND kyc_status <> 'verified' AND is_admin = false
+     RETURNING kyc_deadline`,
+    [user.id]
+  )
+  if (rows[0]) user.kyc_deadline = rows[0].kyc_deadline
+  return user
+}
+
 export async function findUserById(id) {
   const result = await query(
     `SELECT id, full_name, username, country, location, email, primary_role, primary_role_other, phone,

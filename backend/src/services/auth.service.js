@@ -8,6 +8,7 @@ import {
   findUserById,
   findUserByUsername,
   updateStripeCustomer,
+  startKycClockIfNeeded,
 } from '../db/queries/users.js'
 import { stripe } from '../config/stripe.js'
 
@@ -71,6 +72,7 @@ export async function loginUser({ email, password }) {
     err.status = 403
     throw err
   }
+  await startKycClockIfNeeded(user)
 
   return {
     id: user.id,
@@ -121,8 +123,9 @@ export async function refreshAccessToken(refreshToken) {
     throw err
   }
 
+  await startKycClockIfNeeded(user)
   const accessToken = jwt.sign({ id: user.id, email: user.email, sv: user.session_version || 0 }, config.jwtSecret, { expiresIn: '15m' })
   return { accessToken, user }
 }
 
-export { findUserById }
+export { findUserById, startKycClockIfNeeded }

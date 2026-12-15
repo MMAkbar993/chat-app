@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken'
 import { config } from '../config/env.js'
-import { findUserById } from '../db/queries/users.js'
+import { findUserById, startKycClockIfNeeded } from '../db/queries/users.js'
 
 // Only a real sign-in (access) token may act as the member. Every other token the server signs
 // with the same secret carries a purpose (the two factor step, a password reset, an OAuth state,
@@ -28,7 +28,7 @@ export async function authMiddleware(req, res, next) {
     const user = await findUserById(payload.id)
     if (!user) return res.status(401).json({ error: 'User not found' })
     if (!sessionStillValid(payload, user)) return res.status(401).json({ error: 'Your session has ended. Please sign in again.' })
-    req.user = user
+    req.user = await startKycClockIfNeeded(user)
     next()
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' })

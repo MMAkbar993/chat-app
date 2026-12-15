@@ -13,6 +13,7 @@ import {
   signTokens,
   refreshAccessToken,
   findUserById,
+  startKycClockIfNeeded,
 } from '../services/auth.service.js'
 import { findUserByEmail, incrementLoginCount } from '../db/queries/users.js'
 import {
@@ -333,6 +334,7 @@ export async function twoFactorVerify(req, res, next) {
 
     const user = await findUserById(payload.id)
     if (!user || user.blocked_at) return res.status(403).json({ error: 'This account has been suspended. Please contact support.' })
+    await startKycClockIfNeeded(user)
     const { accessToken, refreshToken } = signTokens(user.id, user.email, user.session_version || 0)
     res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS(process.env.NODE_ENV))
     await incrementLoginCount(user.id)

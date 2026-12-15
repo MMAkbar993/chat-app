@@ -6,7 +6,8 @@ import { sendKycDeadlineReminderEmail } from '../config/email.js'
 //   2. last:  when 3 hours or less are left
 // users.kyc_deadline_reminders records which went out (0, 1 or 2). If both are due at once (an
 // admin set the time to nearly up), only the last one is sent. Runs every 10 minutes from index.js.
-// Members who switched off reminder emails are skipped.
+// Members who switched off reminder emails are skipped, and so are members whose check is waiting
+// for an admin to confirm it (review): they have done their part.
 const EARLY_WHEN_LEFT = '21 hours'
 const LAST_WHEN_LEFT = '3 hours'
 
@@ -16,7 +17,7 @@ export async function remindKycDeadline() {
     `UPDATE users u SET kyc_deadline_reminders = CASE WHEN u.kyc_deadline <= NOW() + $2::interval THEN 2 ELSE 1 END
      FROM (
        SELECT id, kyc_deadline_reminders AS before FROM users
-       WHERE kyc_status <> 'verified' AND kyc_deadline > NOW()
+       WHERE kyc_status NOT IN ('verified', 'review') AND kyc_deadline > NOW()
          AND blocked_at IS NULL AND email_reminders
          AND (
            (kyc_deadline_reminders < 2 AND kyc_deadline <= NOW() + $2::interval)
