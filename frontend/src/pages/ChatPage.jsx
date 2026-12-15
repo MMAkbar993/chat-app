@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useSocket } from '../context/SocketContext'
 import { useAuth } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
@@ -21,8 +21,6 @@ import SettingsView from '../components/settings/SettingsView'
 import SettingsDetailPanel from '../components/settings/SettingsDetailPanel'
 import ChatWindow from '../components/chat/ChatWindow'
 import WelcomeScreen from '../components/chat/WelcomeScreen'
-import CallModal from '../components/calls/CallModal'
-import GroupCallModal from '../components/calls/GroupCallModal'
 import CallingCard from '../components/calls/CallingCard'
 import IncomingCallModal from '../components/calls/IncomingCallModal'
 import UpgradeModal from '../features/payment/UpgradeModal'
@@ -31,6 +29,18 @@ import ProductTour from '../components/onboarding/ProductTour'
 import { apiErrorMessage } from '../utils/apiError'
 import VerifyCountdownBanner from '../components/verify/VerifyCountdownBanner'
 import { askToVerify } from '../utils/kycAccess'
+
+// The call windows bring the Agora calling software with them (about 1.5 MB, half of the app), so
+// they load only once a call is on the way: started when a call rings (see the effect in ChatPage)
+// so they are ready by the time it connects.
+const loadCallModal = () => import('../components/calls/CallModal')
+const loadGroupCallModal = () => import('../components/calls/GroupCallModal')
+const CallModal = lazy(loadCallModal)
+const GroupCallModal = lazy(loadGroupCallModal)
+function preloadCallWindows() {
+  loadCallModal().catch(() => {})
+  loadGroupCallModal().catch(() => {})
+}
 
 const DARK_MODE_KEY = 'pulse:darkMode'
 
@@ -56,6 +66,11 @@ export default function ChatPage() {
   // call never inherits a "minimized" state left over from the last one.
   const [callMinimized, setCallMinimized] = useState(false)
   const [incomingCall, setIncomingCall] = useState(null)
+  // A call is ringing (either way): fetch the call windows now so they are ready when it connects.
+  const callOnTheWay = Boolean(activeCall || incomingCall)
+  useEffect(() => {
+    if (callOnTheWay) preloadCallWindows()
+  }, [callOnTheWay])
   const [showCallLimitUpgrade, setShowCallLimitUpgrade] = useState(false)
   const [tourRestartCount, setTourRestartCount] = useState(0)
   const { socket } = useSocket()
@@ -370,7 +385,12 @@ export default function ChatPage() {
           Agora client, published tracks and channel membership alive while the caller looks at
           other chats, instead of the call silently dropping the moment they navigate away. */}
       {activeCall && activeCall.status === 'connected' && (
-        activeCall.isGroup
+        <Suspense fallback={
+          <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-full bg-gray-900 text-white text-sm px-4 py-2 shadow-lg">
+            Connecting call…
+          </div>
+        }>
+        {activeCall.isGroup
           ? <GroupCallModal
               call={activeCall}
               darkMode={darkMode}
@@ -388,7 +408,8 @@ export default function ChatPage() {
               minimized={callMinimized}
               onMinimize={() => setCallMinimized(true)}
               onExpand={() => setCallMinimized(false)}
-            />
+            />}
+        </Suspense>
       )}
 
       <UpgradeModal isOpen={showCallLimitUpgrade} onClose={() => setShowCallLimitUpgrade(false)} darkMode={darkMode} />

@@ -15,38 +15,8 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import OtpPage from './pages/OtpPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import TwoFactorChallengePage from './pages/TwoFactorChallengePage'
-import PrivacyPolicyPage from './pages/PrivacyPolicyPage'
-import UnsubscribePage from './pages/UnsubscribePage'
-import TermsPage from './pages/TermsPage'
-import CookiePolicyPage from './pages/CookiePolicyPage'
-import KycPolicyPage from './pages/KycPolicyPage'
-import PublicProfilePage from './pages/PublicProfilePage'
-import HowItWorksPage from './pages/HowItWorksPage'
-import HomePage from './pages/HomePage'
-import BusinessProfilePage from './pages/BusinessProfilePage'
-import JoinGroupPage from './pages/JoinGroupPage'
-import SocialConnectErrorPage from './pages/SocialConnectErrorPage'
-import PaymentSuccessPage from './pages/PaymentSuccessPage'
-import PaymentCancelPage from './pages/PaymentCancelPage'
 import SigningInPage from './pages/SigningInPage'
 import { AdminAuthProvider, useAdminAuth } from './admin/context/AdminAuthContext'
-import AdminSignupPage from './admin/pages/AdminSignupPage'
-import AdminLoginPage from './admin/pages/AdminLoginPage'
-import AdminSetup2FAPage from './admin/pages/AdminSetup2FAPage'
-import AdminDashboardPage from './admin/pages/AdminDashboardPage'
-import AdminUsersPage from './admin/pages/AdminUsersPage'
-import AdminGroupsPage from './admin/pages/AdminGroupsPage'
-import AdminChatPage from './admin/pages/AdminChatPage'
-import AdminCallsPage from './admin/pages/AdminCallsPage'
-import AdminBillingPage from './admin/pages/AdminBillingPage'
-import AdminWebsitesPage from './admin/pages/AdminWebsitesPage'
-import AdminReportsPage from './admin/pages/AdminReportsPage'
-import AdminAdsPage from './admin/pages/AdminAdsPage'
-import AdminToolsPage from './admin/pages/AdminToolsPage'
-import AdminGiveawayPage from './admin/pages/AdminGiveawayPage'
-import AdminErrorsPage from './admin/pages/AdminErrorsPage'
-import AdminSettingsPage from './admin/pages/AdminSettingsPage'
-import AdminLayout from './admin/components/AdminLayout'
 import PrivateBetaBadge from './components/ui/PrivateBetaBadge'
 import CookieConsent from './components/legal/CookieConsent'
 import { initAnalytics } from './utils/cookieConsent'
@@ -54,6 +24,39 @@ import { initAnalytics } from './utils/cookieConsent'
 // The Christmas giveaway pages load only when someone opens them.
 const GiveawayPage = lazy(() => import('./features/giveaway/GiveawayPage'))
 const GiveawayTermsPage = lazy(() => import('./features/giveaway/GiveawayTermsPage'))
+// Loaded only when opened, so members do not download the admin panel, the legal and marketing
+// pages and other rarely visited pages before Pulse starts. Sign in, sign up, verify and the chat
+// itself stay in the main file. The whole router is wrapped in one Suspense (Spinner) below.
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'))
+const UnsubscribePage = lazy(() => import('./pages/UnsubscribePage'))
+const TermsPage = lazy(() => import('./pages/TermsPage'))
+const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage'))
+const KycPolicyPage = lazy(() => import('./pages/KycPolicyPage'))
+const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'))
+const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage'))
+const HomePage = lazy(() => import('./pages/HomePage'))
+const BusinessProfilePage = lazy(() => import('./pages/BusinessProfilePage'))
+const JoinGroupPage = lazy(() => import('./pages/JoinGroupPage'))
+const SocialConnectErrorPage = lazy(() => import('./pages/SocialConnectErrorPage'))
+const PaymentSuccessPage = lazy(() => import('./pages/PaymentSuccessPage'))
+const PaymentCancelPage = lazy(() => import('./pages/PaymentCancelPage'))
+const AdminSignupPage = lazy(() => import('./admin/pages/AdminSignupPage'))
+const AdminLoginPage = lazy(() => import('./admin/pages/AdminLoginPage'))
+const AdminSetup2FAPage = lazy(() => import('./admin/pages/AdminSetup2FAPage'))
+const AdminDashboardPage = lazy(() => import('./admin/pages/AdminDashboardPage'))
+const AdminUsersPage = lazy(() => import('./admin/pages/AdminUsersPage'))
+const AdminGroupsPage = lazy(() => import('./admin/pages/AdminGroupsPage'))
+const AdminChatPage = lazy(() => import('./admin/pages/AdminChatPage'))
+const AdminCallsPage = lazy(() => import('./admin/pages/AdminCallsPage'))
+const AdminBillingPage = lazy(() => import('./admin/pages/AdminBillingPage'))
+const AdminWebsitesPage = lazy(() => import('./admin/pages/AdminWebsitesPage'))
+const AdminReportsPage = lazy(() => import('./admin/pages/AdminReportsPage'))
+const AdminAdsPage = lazy(() => import('./admin/pages/AdminAdsPage'))
+const AdminToolsPage = lazy(() => import('./admin/pages/AdminToolsPage'))
+const AdminGiveawayPage = lazy(() => import('./admin/pages/AdminGiveawayPage'))
+const AdminErrorsPage = lazy(() => import('./admin/pages/AdminErrorsPage'))
+const AdminSettingsPage = lazy(() => import('./admin/pages/AdminSettingsPage'))
+const AdminLayout = lazy(() => import('./admin/components/AdminLayout'))
 const ClaimPrizePage = lazy(() => import('./features/giveaway/ClaimPrizePage'))
 
 const Spinner = () => (
@@ -97,7 +100,8 @@ function AdminProtectedRoute({ children }) {
   if (loading) return <Spinner />
   if (!admin) return <Navigate to="/admin/login" replace />
   if (admin.mustSetup2FA) return <AdminSetup2FAPage />
-  return <ToastProvider><AdminLayout>{children}</AdminLayout></ToastProvider>
+  // The inner Suspense keeps the admin menu on screen while the next admin page loads.
+  return <ToastProvider><AdminLayout><Suspense fallback={<div className="p-8 flex justify-center"><div className="w-6 h-6 border-4 border-violet-600 border-t-transparent rounded-full animate-spin" /></div>}>{children}</Suspense></AdminLayout></ToastProvider>
 }
 
 function AdminGuestRoute({ children }) {
@@ -117,6 +121,7 @@ export default function App() {
       <CookieConsent />
       <AuthProvider>
         <VerifyFirstPrompt />
+        <Suspense fallback={<Spinner />}>
         <Routes>
           {/* Auth — guest only */}
           <Route path="/signup" element={<GuestRoute><SignupPage /></GuestRoute>} />
@@ -194,6 +199,7 @@ export default function App() {
 
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   )
