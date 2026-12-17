@@ -302,9 +302,107 @@ function SystemEmailsSection() {
   )
 }
 
+function FounderWelcomeSection() {
+  const { showToast } = useToast()
+  const [loaded, setLoaded] = useState(null)
+  const [fallback, setFallback] = useState(null)
+  const [enabled, setEnabled] = useState(true)
+  const [username, setUsername] = useState('')
+  const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  function apply(data) {
+    setLoaded(data.settings)
+    setFallback(data.fallbackUsername)
+    setEnabled(data.settings.enabled)
+    setUsername(data.settings.founder_username || '')
+    setMessage(data.settings.message)
+  }
+
+  useEffect(() => {
+    adminClient.get('/founder-welcome')
+      .then(({ data }) => apply(data))
+      .catch((err) => showToast(apiErrorMessage(err, 'Could not load the founder welcome'), 'error'))
+  }, [showToast])
+
+  async function save(patch) {
+    setSaving(true)
+    try {
+      const { data } = await adminClient.patch('/founder-welcome', patch)
+      apply(data)
+      showToast('Saved', 'success')
+    } catch (err) {
+      showToast(apiErrorMessage(err, 'Could not save'), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!loaded) {
+    return (
+      <div className="flex items-center justify-center h-48">
+        <div className="w-7 h-7 border-4 border-violet-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+  const dirty = username !== (loaded.founder_username || '') || message !== loaded.message
+  const firstName = 'Jan'
+  const preview = message.replace(/\{\{\s*name\s*\}\}/g, firstName)
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-gray-800">Founder welcome</p>
+          <p className="text-xs text-gray-400">
+            When a new member's ID check passes, the founder is added to their contacts and this message arrives in a chat from the founder's account. Each member gets it once.
+          </p>
+        </div>
+        <button
+          onClick={() => { const next = !enabled; setEnabled(next); save({ enabled: next }) }}
+          disabled={saving}
+          aria-label={enabled ? 'Turn off the founder welcome' : 'Turn on the founder welcome'}
+          className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${enabled ? 'bg-violet-600' : 'bg-gray-200'}`}
+        >
+          <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${enabled ? 'translate-x-5' : ''}`} />
+        </button>
+      </div>
+
+      <div>
+        <label className="block text-xs font-medium text-gray-500 mb-1">Founder's Pulse username</label>
+        <input
+          value={username} onChange={(e) => setUsername(e.target.value)}
+          placeholder={fallback ? `Empty uses the giveaway host: ${fallback}` : 'e.g. eddietabus'}
+          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+        />
+      </div>
+      <div>
+        <label className="block text-xs font-medium text-gray-500 mb-1">Message ({'{{name}}'} becomes the member's first name)</label>
+        <textarea
+          value={message} onChange={(e) => setMessage(e.target.value)} rows={5} maxLength={2000}
+          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 resize-y"
+        />
+      </div>
+      <div>
+        <p className="text-xs font-medium text-gray-500 mb-1">Preview for a member called {firstName}</p>
+        <p className="text-sm text-gray-700 bg-violet-50 rounded-xl px-3 py-2 whitespace-pre-wrap">{preview}</p>
+      </div>
+      <button
+        onClick={() => save({ founder_username: username, message })}
+        disabled={!dirty || saving || !message.trim()}
+        className="text-xs font-semibold px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-40 text-white transition-colors"
+      >
+        {saving ? 'Saving…' : 'Save'}
+      </button>
+    </div>
+  )
+}
+
 const TABS = [
   { key: 'broadcasts', label: 'Broadcasts' },
   { key: 'emails', label: 'System Emails' },
+  { key: 'welcome', label: 'Founder Welcome' },
 ]
 
 export default function AdminToolsPage() {
@@ -331,7 +429,9 @@ export default function AdminToolsPage() {
         ))}
       </div>
 
-      {tab === 'broadcasts' ? <BroadcastsSection /> : <SystemEmailsSection />}
+      {tab === 'broadcasts' && <BroadcastsSection />}
+      {tab === 'emails' && <SystemEmailsSection />}
+      {tab === 'welcome' && <FounderWelcomeSection />}
     </div>
   )
 }

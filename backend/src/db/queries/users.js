@@ -100,6 +100,13 @@ export async function updateKycStatus(userId, status) {
     `UPDATE users SET kyc_status = $1, is_active = $2 WHERE id = $3`,
     [status, isActive, userId]
   )
+  // First time verified: the founder says hello (only once, see founderWelcome.service.js).
+  // Imported here on demand to avoid a circular import, and never waited for.
+  if (isActive) {
+    import('../../services/founderWelcome.service.js')
+      .then((m) => m.welcomeNewMember(userId))
+      .catch((err) => console.error('founder welcome failed:', err.message))
+  }
 }
 
 // Sets the verified legal name (from the ID, or from an admin on manual review), tidying an

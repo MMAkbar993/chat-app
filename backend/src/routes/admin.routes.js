@@ -38,7 +38,8 @@ import {
   adminCreateAd,
   adminUpdateAd,
   adminDeleteAd,
-  adminUploadAdImage, sendKycReminder, sendKycReminderToAllPending, setKycDeadline } from '../controllers/admin.controller.js'
+  adminUploadAdImage, sendKycReminder, sendKycReminderToAllPending, setKycDeadline,
+  getFounderWelcome, updateFounderWelcome } from '../controllers/admin.controller.js'
 
 import {
   adminGiveawayOverview, adminGiveawayEntrants, adminGiveawayBlockEntrant, adminGiveawayWins,
@@ -90,6 +91,9 @@ adminRouter.get('/broadcasts', listBroadcasts)
 
 adminRouter.get('/system-emails', listSystemEmails)
 adminRouter.patch('/system-emails/:key', updateSystemEmail)
+
+adminRouter.get('/founder-welcome', getFounderWelcome)
+adminRouter.patch('/founder-welcome', updateFounderWelcome)
 
 adminRouter.get('/groups', listGroups)
 adminRouter.get('/conversations', listConversations)

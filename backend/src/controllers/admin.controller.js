@@ -1,3 +1,4 @@
+import { getFounderWelcomeSettings, updateFounderWelcomeSettings, founderUsername } from '../services/founderWelcome.service.js'
 import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
@@ -674,6 +675,27 @@ export async function updateSystemEmail(req, res, next) {
     const updated = await updateSystemEmailSetting(req.params.key, { enabled, subject, body_html })
     if (!updated) return res.status(404).json({ error: 'Email setting not found' })
     res.json({ email: updated })
+  } catch (err) {
+    next(err)
+  }
+}
+
+// ── Founder welcome ──────────────────────────────────────────────────────────
+
+export async function getFounderWelcome(req, res, next) {
+  try {
+    const settings = await getFounderWelcomeSettings()
+    res.json({ settings, fallbackUsername: founderUsername({}) || null })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function updateFounderWelcome(req, res, next) {
+  try {
+    const { enabled, founder_username, message } = req.body || {}
+    const settings = await updateFounderWelcomeSettings({ enabled, founder_username, message })
+    res.json({ settings, fallbackUsername: founderUsername({}) || null })
   } catch (err) {
     next(err)
   }
